@@ -2,189 +2,147 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#f2f2f7">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="מתכנן נסיעות משותפות: מי אוסף את מי, מתי כל אחד יוצא מהבית, קישורים לוויז ולחניונים.">
-<title>שיירה – נסיעות משותפות</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23111827'/%3E%3Cpath d='M14 42h36M20 42v-8l6-10h12l6 10v8' stroke='%23fff' stroke-width='4' fill='none' stroke-linejoin='round'/%3E%3Ccircle cx='24' cy='44' r='4' fill='%23fff'/%3E%3Ccircle cx='40' cy='44' r='4' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="שיירה">
+<meta name="description" content="מתכננים נסיעה משותפת: מי אוסף את מי ומתי כל אחד יוצא מהבית.">
+<title>שיירה</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111827'/%3E%3Cpath d='M14 40h36M19 40v-7l6-9h14l6 9v7' stroke='%23fff' stroke-width='4' fill='none' stroke-linejoin='round'/%3E%3Ccircle cx='24' cy='42' r='4' fill='%23fff'/%3E%3Ccircle cx='40' cy='42' r='4' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-:root{--ink:#111827;--muted:#6b7280;--faint:#9ca3af;--line:rgba(17,24,39,.08);--surface:rgba(255,255,255,.9);--accent:#0b6bcb;--accent-soft:#eaf2fc;
- --shadow:0 1px 2px rgba(17,24,39,.06),0 6px 20px rgba(17,24,39,.10);--sheet-h:0px;--panel-w:400px}
+:root{--ink:#111827;--muted:#6b7280;--faint:#9ca3af;--line:rgba(17,24,39,.08);--sep:rgba(60,60,67,.14);--accent:#0b6bcb;--group:#fff;--bg:rgba(242,242,247,.94);--sheet-h:0px;--w:380px}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;font:14px/1.5 Heebo,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;overflow:hidden;background:#e5e7eb}
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+html,body{margin:0;height:100%;overflow:hidden;font:15px/1.45 Heebo,-apple-system,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;background:#e5e7eb}
 button,input,select{font:inherit;color:inherit}
-button{cursor:pointer}
+button,a,[role=button],summary,label.sw-row{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{cursor:pointer;border:0;background:none;padding:0}
+input,select{font-size:16px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-a{color:var(--accent)}
 .n{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
-#map{position:fixed;inset:0;z-index:0}
-.glass{background:var(--surface);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border:1px solid var(--line);box-shadow:var(--shadow)}
-/* סרגל עליון */
-.top{position:fixed;z-index:5;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:var(--panel-w);display:flex;gap:8px;align-items:center}
-.brand{height:44px;border-radius:999px;display:flex;align-items:center;gap:8px;padding:0 6px 0 14px;flex:1}
-.brand b{font-size:16px;font-weight:700}
-.brand select{flex:1;height:36px;border:0;background:rgba(17,24,39,.05);border-radius:999px;padding:0 12px;font-size:14px;font-weight:500;color:var(--muted)}
-.go{height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--ink);color:#fff;font-weight:600;font-size:14px;box-shadow:var(--shadow);white-space:nowrap}
-body.busy .go{opacity:.55;pointer-events:none}
-/* החלונית הראשית */
-#sheet{position:fixed;z-index:4;top:calc(68px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));bottom:12px;width:var(--panel-w);border-radius:16px;display:flex;flex-direction:column;overflow:hidden}
-.grab{display:none}
-.hd{padding:14px 16px 10px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
-.hd h1{margin:0;font-size:21px;font-weight:700;line-height:1.2}
-#status{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;min-height:18px}
-body.busy #status::before{content:"";width:12px;height:12px;border:2px solid #d1d5db;border-top-color:var(--ink);border-radius:50%;animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-.seg{display:flex;background:rgba(17,24,39,.05);border-radius:10px;padding:3px;gap:2px}
-.seg button{flex:1;border:0;background:none;padding:7px 4px;min-height:36px;border-radius:8px;font-size:13px;font-weight:500;color:var(--muted)}
-.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(17,24,39,.12)}
-.bd{flex:1;overflow:auto;overscroll-behavior:contain;padding:14px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:12px;align-content:start}
-.bd[hidden]{display:none}
-h3{margin:6px 0 0;font-size:12px;font-weight:500;color:var(--muted)}
-/* שדות */
-.fld{display:grid;gap:4px;font-size:12px;color:var(--muted)}
-.inp,select.inp{width:100%;height:44px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:0 14px;font-size:16px;color:var(--ink)}
-.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;font-size:14px}
-.row small{display:block;color:var(--muted);font-size:12px}
-.sw{appearance:none;-webkit-appearance:none;flex:none;width:36px;height:21px;border-radius:99px;background:#d1d5db;position:relative;transition:background .15s;margin:0}
-.sw::after{content:"";position:absolute;top:2px;right:2px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .15s}
-.sw:checked{background:var(--accent)}.sw:checked::after{transform:translateX(-15px)}
-.btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:0 14px;min-height:44px;font-size:13px;font-weight:500;white-space:nowrap}
-.btn.sm{min-height:36px;padding:0 12px}
-.icon{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;flex:none;font-size:15px;color:var(--muted)}
-.icon.sm{width:36px;height:36px}
-.ghost{min-height:44px;border:1px dashed rgba(17,24,39,.25);border-radius:999px;background:none;font-weight:500;flex:1}
-.pair{display:flex;gap:8px}
-.chip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 4px 3px 11px;font-size:12px;font-weight:500}
-.chip button{border:0;background:none;width:28px;height:28px;border-radius:50%;color:var(--muted)}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.lnk{display:inline-flex;align-items:center;min-height:32px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:0 11px;font-size:12px;font-weight:500;color:var(--accent);text-decoration:none}
-.lnks{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
-.loc{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 4px 4px 4px;padding-inline-start:14px;min-height:44px}
-.loc span{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.loc span i{color:var(--faint)}
+#map{position:fixed;inset:0}
+
+/* החלונית */
+#sheet{position:fixed;z-index:5;display:flex;flex-direction:column;background:var(--bg);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);
+ box-shadow:0 -1px 0 var(--line),0 8px 30px rgba(17,24,39,.16)}
+@media (min-width:700px){#sheet{top:12px;bottom:12px;right:12px;width:var(--w);border-radius:18px;border:1px solid var(--line)}.grab{display:none}}
+@media (max-width:699px){#sheet{left:0;right:0;bottom:0;height:var(--sheet-h);border-radius:14px 14px 0 0;transition:height .3s cubic-bezier(.32,.72,0,1)}#sheet.drag{transition:none}}
+.grab{flex:none;height:22px;display:grid;place-items:center;touch-action:none;cursor:grab}
+.grab::before{content:"";width:36px;height:5px;border-radius:99px;background:rgba(60,60,67,.3)}
+.nav{flex:none;display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 8px;touch-action:none}
+.nav:empty{display:none}
+.back{display:flex;align-items:center;gap:2px;color:var(--accent);font-size:16px;font-weight:500;min-height:44px;padding:0 8px}
+.back::before{content:"";width:10px;height:10px;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:rotate(-45deg);margin-left:4px}
+.done{color:var(--accent);font-size:16px;font-weight:600;min-height:44px;padding:0 10px}
+#view{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 16px calc(24px + env(safe-area-inset-bottom))}
+
+/* טיפוגרפיה */
+.title{font-size:28px;font-weight:700;line-height:1.15;margin:2px 0 2px}
+.sub{color:var(--muted);font-size:15px;margin:0 0 14px}
+.cap{font-size:13px;color:var(--muted);margin:18px 14px 6px}
+.foot{font-size:12px;color:var(--faint);margin:14px 6px 0;line-height:1.5}
+
+/* קבוצות בסגנון אייפון */
+.grp{background:var(--group);border-radius:12px;overflow:hidden}
+.cell{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 14px;position:relative;width:100%;text-align:right;font-size:16px;background:var(--group)}
+.cell+.cell::before{content:"";position:absolute;top:0;left:0;right:14px;height:1px;background:var(--sep);transform:scaleY(.6)}
+.cell .bd{flex:1;display:grid}
+.cell .bd small{color:var(--muted);font-size:13px;line-height:1.35}
+.cell .val{color:var(--muted);font-size:15px;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.cell:active,a.cell:active{background:#e5e5ea}
+.chev::after{content:"";flex:none;width:8px;height:8px;border:solid #c4c4c7;border-width:0 0 2px 2px;transform:rotate(45deg);margin-right:2px}
+.cell input[type=date],.cell input[type=time]{border:0;background:#eeeef0;border-radius:8px;padding:5px 10px;font-size:16px;min-height:34px}
+.cell input.txt{flex:1;border:0;background:none;font-size:16px;padding:0;min-height:36px;outline:none}
+.dot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--c)}
+.av{flex:none;width:34px;height:34px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-weight:600;font-size:15px}
+.tm{font-size:20px;font-weight:600}
+.add{color:var(--accent);font-weight:500}
+.danger{color:#dc2626;justify-content:center;font-weight:500}
+
+/* מתג */
+.sw{appearance:none;-webkit-appearance:none;flex:none;width:51px;height:31px;border-radius:99px;background:#e5e5ea;position:relative;transition:background .2s;margin:0;cursor:pointer}
+.sw::after{content:"";position:absolute;top:2px;right:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.18);transition:transform .2s}
+.sw:checked{background:#34c759}.sw:checked::after{transform:translateX(-20px)}
+
+/* מונה */
+.step{display:flex;align-items:center;background:#eeeef0;border-radius:9px}
+.step button{width:44px;height:34px;font-size:20px;font-weight:500}
+.step span{min-width:22px;text-align:center;font-weight:600}
+
+/* צ'יפים */
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px}
+.chips button{min-height:36px;padding:0 14px;border-radius:999px;background:#eeeef0;font-size:15px;font-weight:500}
+.chips button[aria-pressed=true]{background:var(--ink);color:#fff}
+
+/* כפתורים */
+.pri{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border-radius:14px;background:var(--ink);color:#fff;font-size:17px;font-weight:600;margin-top:16px;text-decoration:none}
+.sec{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:14px;background:var(--group);color:var(--accent);font-size:16px;font-weight:500;margin-top:10px;text-decoration:none}
+.pri:active,.sec:active{transform:scale(.98);opacity:.9}
+.pri,.sec{transition:transform .1s ease-out}
+.lk{color:var(--accent);font-size:14px;font-weight:500;text-decoration:none;display:inline-flex;align-items:center;min-height:32px;margin-inline-end:16px}
+body.busy .pri{opacity:.5;pointer-events:none}
+
 /* הודעות */
-.warn{background:#fff6e8;color:#8a4b00;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.45}
-.ok{background:#eaf7ee;color:#166534;border-radius:10px;padding:8px 10px;font-size:13px}
-.tip{background:#eef6ff;color:#1e3a8a;border-radius:10px;padding:8px 10px;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between}
-.tip button{border:0;background:var(--ink);color:#fff;border-radius:999px;min-height:36px;padding:0 14px;font-weight:600;font-size:13px;white-space:nowrap}
-.empty{color:var(--muted);text-align:center;padding:26px 10px;font-size:14px}
-.foot{font-size:11px;color:var(--faint);line-height:1.5}
-/* כרטיס "התשובה" */
-.me{border-radius:14px;padding:14px;background:var(--ink);color:#fff;display:grid;gap:10px}
-.me .k{font-size:12px;color:#9ca3af}
-.me .big{font-size:32px;font-weight:700;line-height:1.1}
-.me .st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid rgba(255,255,255,.12);padding-top:10px}
-.me .st b{display:block;font-size:17px;font-weight:600}
-/* ציר זמן */
-.tl{display:grid;gap:6px}
-.tr{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;align-items:center;font-size:12px}
-.tr>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
-.track{position:relative;height:16px;background:rgba(17,24,39,.05);border-radius:999px}
-.sg{position:absolute;top:2px;height:12px;border-radius:999px}
-.sg.w{background:repeating-linear-gradient(45deg,#d1d5db 0 3px,#eef0f3 3px 6px)!important}
-.ax{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-inline-start:70px}
-/* כרטיס משתתף */
-.item{border-radius:12px;background:#fff;border:1px solid var(--line);border-right:5px solid var(--c)}
-.item>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;min-height:56px}
-.item>summary::-webkit-details-marker{display:none}
-.item .who{flex:1}
-.item .who b{font-size:16px;font-weight:600;display:block;line-height:1.2}
-.item .who small{color:var(--muted);font-size:12px}
-.item .lv{text-align:left}
-.item .lv small{display:block;font-size:11px;color:var(--muted)}
-.item .lv b{font-size:22px;font-weight:700}
-.item[open]>summary{border-bottom:1px solid var(--line)}
-.steps{list-style:none;margin:0;padding:4px 12px}
-.steps li{display:grid;grid-template-columns:46px minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
-.steps li:last-child{border:0}
-.steps .t{font-weight:600}
-.steps small{display:block;color:var(--muted);font-size:12px}
-.ft{padding:8px 12px 12px;font-size:12px;color:var(--muted);display:grid;gap:6px}
-/* עריכת משתתפים */
-.ed{border-radius:12px;background:#fff;border:1px solid var(--line);border-right:5px solid var(--c);padding:10px;display:grid;gap:8px}
-.ed .nm{font-weight:600}
-.tog{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);white-space:nowrap}
-.ride{display:grid;grid-template-columns:1fr 1.3fr 36px;gap:6px;align-items:center}
-.ride .inp{height:40px;font-size:15px;padding:0 10px}
-/* חיפוש ורמז */
-#find{position:fixed;z-index:7;top:calc(68px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 24px));border-radius:16px;padding:12px;display:none;gap:8px;animation:pop .16s ease-out;max-height:70vh}
-#find.on{display:grid}
-@keyframes pop{from{opacity:0;transform:translate(-50%,-4px)}}
-#res{list-style:none;margin:0;padding:0;overflow:auto}
-#res li{padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px}
-#res li:hover{background:var(--accent-soft)}
-#res small{display:block;color:var(--muted);font-size:12px}
-#hint{position:fixed;z-index:6;left:calc((100% - var(--panel-w) - 24px)/2);bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:9px 16px;border-radius:999px;font-size:13px;font-weight:500;display:none;max-width:calc(100% - 40px);text-align:center}
-#hint.on{display:block;animation:fade .2s ease-out}
-@keyframes fade{from{opacity:0}}
-/* סימונים במפה */
-.mk{width:16px;height:16px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 4px rgba(17,24,39,.4)}
-.mk.meet{border-radius:5px;background:var(--ink)!important;width:18px;height:18px}
-.mk.dest{width:30px;height:30px;background:var(--ink)!important;color:#fff;display:grid;place-items:center;font-size:14px}
-.mk.park{width:20px;height:20px;border-radius:6px;border-width:2px;background:var(--ink)!important;color:#fff;font:700 11px/16px Heebo;text-align:center}
+.warn{background:#fff6e8;color:#8a4b00;border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:10px;line-height:1.45}
+.tip{background:#eef6ff;color:#1e3a8a;border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:10px}
+.spin{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--muted);padding:30px 0;font-size:15px}
+.spin::before{content:"";width:18px;height:18px;border:2.5px solid #d1d5db;border-top-color:var(--ink);border-radius:50%;animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+
+/* כרטיס אישי */
+.hero{background:var(--group);border-radius:16px;padding:18px 16px;text-align:center}
+.hero .k{color:var(--muted);font-size:15px}
+.hero .big{font-size:52px;font-weight:700;line-height:1.05;margin:4px 0}
+.hero .who{font-size:15px;color:var(--ink)}
+.tline{list-style:none;margin:0;padding:6px 0;background:var(--group);border-radius:12px}
+.tline li{display:grid;grid-template-columns:54px 18px minmax(0,1fr);align-items:start;padding:6px 14px 6px 10px;position:relative}
+.tline .t{font-weight:600;font-size:15px;padding-top:1px;text-align:right}
+.tline .pin{width:12px;height:12px;border-radius:50%;border:3px solid var(--c);background:#fff;margin-top:5px;z-index:1}
+.tline li:not(:last-child)::after{content:"";position:absolute;right:76px;top:24px;bottom:-6px;width:2px;background:#e5e5ea;grid-column:1}
+.tline .x{font-size:15px;line-height:1.4}
+.tline .x small{display:block;color:var(--muted);font-size:13px}
+
+/* חיפוש */
+#find{position:fixed;inset:0;z-index:9;background:var(--bg);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);display:none;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 16px 0}
+#find.on{display:flex}
+@media (min-width:700px){#find{inset:12px auto auto 50%;transform:translateX(-50%);width:440px;max-height:70vh;border-radius:18px;box-shadow:0 8px 30px rgba(17,24,39,.2)}}
+.sbar{display:flex;gap:10px;align-items:center}
+.sbar input{flex:1;height:40px;border:0;border-radius:10px;background:rgba(118,118,128,.12);padding:0 12px;font-size:17px;outline:none}
+#res{overflow-y:auto;margin-top:12px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+#hint{position:fixed;z-index:8;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));background:rgba(17,24,39,.88);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:500;display:none;max-width:calc(100% - 32px);text-align:center}
+#hint.on{display:block}
+
+/* מפה */
+.mk{width:14px;height:14px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(17,24,39,.35)}
+.mk.meet{border-radius:4px;background:var(--ink)!important;width:16px;height:16px}
+.mk.dest{width:30px;height:30px;background:var(--ink)!important;color:#fff;display:grid;place-items:center;font-size:14px;border-width:3px}
+.mk.park{width:20px;height:20px;border-radius:6px;border-width:2px;background:#111827!important;color:#fff;font:700 11px/16px Heebo;text-align:center}
 .leaflet-container{font-family:Heebo,system-ui,sans-serif;background:#e5e7eb}
-.leaflet-control-zoom a{width:40px!important;height:40px!important;line-height:40px!important;border-radius:50%!important;margin-bottom:6px;border:1px solid var(--line)!important;box-shadow:var(--shadow)}
-.leaflet-control-zoom{border:0!important;box-shadow:none!important}
-.leaflet-control-attribution{border-radius:999px 0 0 999px;font-size:10px}
-.leaflet-tooltip{font-family:Heebo;border-radius:8px;border:1px solid var(--line);box-shadow:var(--shadow)}
-/* טלפון: חלונית נגררת מלמטה */
-@media (max-width:640px){
- :root{--panel-w:calc(100vw - 24px)}
- .top{right:12px;left:12px;width:auto}
- #sheet{top:auto;right:0;left:0;bottom:0;width:100%;border-radius:18px 18px 0 0;height:var(--sheet-h);transition:height .22s ease-out;border-bottom:0}
- #sheet.drag{transition:none}
- .grab{display:block;padding:8px 0 2px;touch-action:none;cursor:grab}
- .grab::before{content:"";display:block;margin:0 auto;width:40px;height:5px;border-radius:99px;background:rgba(17,24,39,.22)}
- .hd{padding-top:4px;touch-action:none}
- .leaflet-bottom{bottom:var(--sheet-h);transition:bottom .22s ease-out}
- .leaflet-control-zoom{display:none}
- #hint{left:50%;bottom:calc(var(--sheet-h) + 12px)}
-}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.6)!important}
+@media (max-width:699px){.leaflet-bottom{bottom:var(--sheet-h);transition:bottom .3s cubic-bezier(.32,.72,0,1)}}
+@media (min-width:700px){.leaflet-right .leaflet-control{margin-right:calc(var(--w) + 24px)}}
+@media (hover:hover) and (pointer:fine){button.cell:hover{background:#f5f5f7}.chips button:hover{background:#e5e5ea}.chips button[aria-pressed=true]:hover{background:var(--ink)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <div id="map" aria-label="מפה"></div>
-
-<div class="top">
- <div class="brand glass"><b>שיירה</b>
-  <select id="ex" aria-label="דוגמאות">
-   <option value="">דוגמאות</option>
-   <option value="north">בניאס · 3 רכבים, החלפה בגולני</option>
-   <option value="south">מצפה רמון · חונים בלהבים</option>
-   <option value="samaria">קדומים · עקיפת ג׳נין</option>
-   <option value="empty">טיול חדש</option>
-  </select>
- </div>
- <button class="go" id="calc">חשב</button>
-</div>
-
-<section id="sheet" class="glass" aria-label="תכנון">
+<section id="sheet" aria-label="שיירה">
  <div class="grab" aria-hidden="true"></div>
- <div class="hd">
-  <div><h1 id="ttl"></h1><div id="status"></div></div>
-  <div class="seg" role="tablist">
-   <button data-tab="plan" aria-pressed="true">לו״ז</button>
-   <button data-tab="people" aria-pressed="false">משתתפים</button>
-   <button data-tab="trip" aria-pressed="false">טיול והגדרות</button>
-  </div>
- </div>
- <div class="bd" id="t-plan"></div>
- <div class="bd" id="t-people" hidden></div>
- <div class="bd" id="t-trip" hidden></div>
+ <div class="nav" id="nav"></div>
+ <div id="view"></div>
 </section>
-
-<div id="find" class="glass" role="dialog" aria-label="חיפוש מקום">
- <div class="pair"><input id="q" class="inp" placeholder="עיר, כתובת או מקום" enterkeyhint="search"><button class="icon" id="qx" aria-label="סגירה">✕</button></div>
- <ul id="res"></ul>
+<div id="find" role="dialog" aria-label="חיפוש מקום">
+ <div class="sbar"><input id="q" placeholder="עיר, רחוב או מקום" enterkeyhint="search" autocomplete="off"><button class="done" id="qx">ביטול</button></div>
+ <div id="res"></div>
 </div>
-<div id="hint" class="glass" role="status"></div>
-<input type="file" id="imp" accept=".json" hidden>
+<div id="hint" role="status"></div>
+<span id="status" hidden></span>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -229,7 +187,7 @@ const EX={
 let S; try{S=JSON.parse(localStorage.getItem('shayara'))}catch(e){}
 if(!S||!S.trip) S=EX.north();
 let R=null; // תוצאות חישוב
-const save=()=>{try{localStorage.setItem('shayara',JSON.stringify(S))}catch(e){}};
+let save=()=>{try{localStorage.setItem('shayara',JSON.stringify(S))}catch(e){}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P=id=>S.people.find(p=>p.id===id);
@@ -368,245 +326,230 @@ async function compute(){
 }
 
 
-// ---------- תצוגה ----------
-const phone=()=>matchMedia('(max-width:640px)').matches;
+// ================= ממשק =================
+const wide=()=>matchMedia('(min-width:700px)').matches;
+const first=s=>String(s||'?').trim().charAt(0);
 const map=L.map('map',{zoomControl:false,attributionControl:false}).setView([32,35],8);
-L.control.zoom({position:'bottomleft'}).addTo(map);
 L.control.attribution({position:'bottomleft',prefix:false}).addTo(map);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map);
 const lay=L.layerGroup().addTo(map),parkLay=L.layerGroup().addTo(map);
-const dot=(cls,c,txt='',sz=16)=>L.divIcon({className:'',html:`<div class="mk ${cls}" style="background:${c}">${txt}</div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
+const dot=(cls,c,txt='',sz=14)=>L.divIcon({className:'',html:`<div class="mk ${cls}" style="background:${c}">${txt}</div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
+let hl=null; // מזהי נהגים להדגשה
 function fit(pts){if(!pts.length)return;const b=L.latLngBounds(pts);
- if(phone())map.fitBounds(b,{paddingTopLeft:[20,80],paddingBottomRight:[20,sheetH+20]});
- else map.fitBounds(b,{paddingTopLeft:[40,40],paddingBottomRight:[440,40]});}
+ if(wide())map.fitBounds(b,{paddingTopLeft:[40,40],paddingBottomRight:[420,40],maxZoom:14});
+ else map.fitBounds(b,{paddingTopLeft:[24,24+(parseInt(getComputedStyle(document.body).paddingTop)||0)],paddingBottomRight:[24,sheetH+24],maxZoom:14});}
 function drawMap(){
  lay.clearLayers();const pts=[];
- if(S.opt.danger)ZONES.forEach(z=>L.circle([z[1],z[2]],{radius:z[3]*1000,color:'#dc2626',weight:1.5,fillColor:'#dc2626',fillOpacity:.18}).bindTooltip(z[0]+' · אזור לעקיפה (הערכה)').addTo(lay));
- if(R)for(const id in R.drv){const X=R.drv[id];X.legs.forEach(l=>{L.polyline(l.shape,{color:'#fff',weight:8,opacity:.95}).addTo(lay);L.polyline(l.shape,{color:X.d.color,weight:5}).bindTooltip('הרכב של '+X.d.name).addTo(lay);pts.push(...l.shape)})}
- if(R)for(const id in R.self){const s=R.self[id];L.polyline(s.leg.shape,{color:'#6b7280',weight:4,dashArray:'6 7'}).bindTooltip(P(id).name+' מגיע/ה לבד').addTo(lay)}
- for(const p of S.people)if(p.home){const c=p.driver?p.color:(journey(p)[0]&&P(journey(p)[0].d)?.color)||'#9ca3af';L.marker([p.home.lat,p.home.lon],{icon:dot('',c)}).bindTooltip(p.name+' · '+p.home.name).addTo(lay);pts.push([p.home.lat,p.home.lon])}
- for(const pl of S.places){L.marker([pl.lat,pl.lon],{icon:dot('meet','',"",18)}).bindTooltip('מפגש · '+pl.name).addTo(lay);pts.push([pl.lat,pl.lon])}
- if(S.trip.dest){L.marker([S.trip.dest.lat,S.trip.dest.lon],{icon:dot('dest','','★',30)}).bindTooltip('יעד · '+S.trip.dest.name).addTo(lay);pts.push([S.trip.dest.lat,S.trip.dest.lon])}
+ if(R)for(const id in R.drv){const X=R.drv[id],on=!hl||hl.includes(id);X.legs.forEach(l=>{if(on)L.polyline(l.shape,{color:'#fff',weight:7,opacity:.9}).addTo(lay);L.polyline(l.shape,{color:X.d.color,weight:on?4.5:3,opacity:on?1:.25}).addTo(lay);if(on)pts.push(...l.shape)})}
+ if(R)for(const id in R.self){if(hl&&!hl.includes('self:'+id))continue;const s=R.self[id];L.polyline(s.leg.shape,{color:'#6b7280',weight:4,dashArray:'5 7'}).addTo(lay);pts.push(...s.leg.shape)}
+ for(const p of S.people)if(p.home){const c=p.driver?p.color:(journey(p)[0]&&P(journey(p)[0].d)?.color)||'#9ca3af';L.marker([p.home.lat,p.home.lon],{icon:dot('',c)}).bindTooltip(p.name).addTo(lay);if(!R||!hl)pts.push([p.home.lat,p.home.lon])}
+ for(const pl of S.places)L.marker([pl.lat,pl.lon],{icon:dot('meet','','',16)}).bindTooltip(pl.name).addTo(lay);
+ if(S.trip.dest){L.marker([S.trip.dest.lat,S.trip.dest.lon],{icon:dot('dest','','★',30)}).bindTooltip(S.trip.dest.name).addTo(lay);pts.push([S.trip.dest.lat,S.trip.dest.lon])}
  fit(pts);
 }
-const T_=t=>`<span class="n">${fmt(t)}</span>`;
-let lastMsgs=[];
-function render(msgs){
- if(msgs)lastMsgs=msgs;msgs=lastMsgs;
- $('#ttl').textContent=S.trip.title||'טיול';
- drawMap();
- const box=msgs.map(w=>`<div class="${w.t==='ok'?'ok':'warn'}">${esc(w.m)}</div>`).join('');
- if(!R){$('#t-plan').innerHTML=box+(S.trip.dest&&S.people.length?`<div class="tip"><span>${msgs.length?'מתקנים ומחשבים שוב.':'עוד לא חושב לו״ז.'}</span><button data-act="calc">חשב עכשיו</button></div>`:`<div class="empty">בחרו יעד והוסיפו משתתפים<br>בלשונית "טיול והגדרות" ו"משתתפים".</div>`);return}
- const X=Object.values(R.drv);
- const cand=X.map(x=>[x.dep[0],x.d.name]).concat(Object.keys(R.self).map(id=>[leaveSelf(id),P(id).name])).sort((a,b)=>a[0]-b[0]);
- const totKm=X.reduce((a,x)=>a+x.km,0),cost=X.reduce((a,x)=>a+x.cost,0);
- let h=`<div class="me"><div><div class="k">הגעה ל${esc(S.trip.dest.name)}</div><div class="big">${T_(R.T)}</div></div>
- <div class="st"><div><span class="k">יציאה ראשונה</span><b>${T_(cand[0][0])}</b><span class="k">${esc(cand[0][1])}</span></div>
- <div><span class="k">רכבים</span><b><span class="n">${X.length}</span></b><span class="k">${S.people.length} אנשים</span></div>
- <div><span class="k">סה״כ</span><b><span class="n">${Math.round(totKm)}</span> ק״מ</b><span class="k">דלק כ-₪<span class="n">${Math.round(cost)}</span></span></div></div></div>`+box;
- // ציר זמן
- const t0=cand[0][0],sp=(R.T-t0)||1,pc=v=>((v-t0)/sp*100).toFixed(2)+'%',w=(a,b)=>((b-a)/sp*100).toFixed(2)+'%';
- const sg=(a,b,c,cls='')=>b-a<.5?'':`<div class="sg ${cls}" style="right:${pc(a)};width:${w(a,b)};background:${c}"></div>`;
- let tl='';
- for(const x of X){let s='';x.legs.forEach((l,i)=>{s+=sg(x.dep[i],x.arr[i+1],x.d.color);const n=i+1;if(n<x.rt.length-1)s+=sg(x.arr[n],x.dep[n],'','w')});tl+=`<div class="tr"><span>${esc(x.d.name)}</span><div class="track">${s}</div></div>`}
- for(const id in R.self){const s=R.self[id],ls=leaveSelf(id);tl+=`<div class="tr"><span>${esc(P(id).name)}</span><div class="track">${sg(ls,ls+s.leg.t,'#9ca3af')}</div></div>`}
- h+=`<h3>ציר זמן</h3><div class="tl"><div class="ax"><span class="n">${fmt(t0)}</span><span class="n">${fmt(R.T)}</span></div>${tl}</div>
- <h3>הלו״ז של כל אחד</h3>${S.people.map(card).join('')}
- <p class="foot">מסלול: Valhalla על OpenStreetMap. זמן נסיעה: OSRM על אותו מסלול × מקדם העומס. אין תנועה חיה – ביום הנסיעה כדאי להשוות לוויז. אזורי הסכנה הם הערכה; בוויז הפעילו גם "הימנעות מאזורים מסוכנים".</p>`;
- $('#t-plan').innerHTML=h;
+
+// ---------- שיבוץ אוטומטי: מי נוסע עם מי ----------
+let planWarn=[];
+function prepare(s){s.people.forEach(p=>{if(!p.driver){p.rides=p.rides||[];p.manual=p.rides.length>1||p.rides.some(r=>r.at&&r.at.startsWith('P:'))}});return s}
+function autoPlan(){
+ planWarn=[];const D=drivers().filter(d=>d.home&&(d.end||'DEST')==='DEST');
+ const auto=S.people.filter(p=>!p.driver&&!p.manual&&p.home);
+ const autoRefs=new Set(auto.map(p=>'H:'+p.id));
+ for(const d of drivers())d.stops=(d.stops||[]).filter(s=>!autoRefs.has(s)&&loc(s));
+ const cap={},load={};for(const d of D){let used=S.people.filter(p=>!p.driver&&p.manual&&journey(p).some(r=>r.d===d.id)).length+drivers().filter(x=>x.cont===d.id).length;cap[d.id]=(d.seats||4)-used;load[d.id]=used}
+ const dest=S.trip.dest;if(!dest)return;
+ auto.sort((a,b)=>hav(b.home.lat,b.home.lon,dest.lat,dest.lon)-hav(a.home.lat,a.home.lon,dest.lat,dest.lon));
+ for(const p of auto){
+  let best=null;const pool=p.pref&&D.find(d=>d.id===p.pref)?D.filter(d=>d.id===p.pref):D.filter(d=>cap[d.id]>0);
+  for(const d of pool){const seq=route(d).map(loc);
+   for(let i=1;i<seq.length;i++){const a=seq[i-1],b=seq[i],c=hav(a.lat,a.lon,p.home.lat,p.home.lon)+hav(p.home.lat,p.home.lon,b.lat,b.lon)-hav(a.lat,a.lon,b.lat,b.lon)+6*load[d.id];if(!best||c<best.c)best={c,d,i}}}
+  if(!best){p.rides=[];planWarn.push(`אין מקום ברכבים בשביל ${p.name}. הוסיפו נהג או עוד מקום ברכב.`);continue}
+  best.d.stops.splice(best.i-1,0,'H:'+p.id);cap[best.d.id]--;load[best.d.id]++;p.rides=[{d:best.d.id,at:'H:'+p.id}];
+ }
 }
+async function plan(){autoPlan();save();document.body.classList.add('busy');go('home');await compute();document.body.classList.remove('busy');render()}
+
+// ---------- ניווט בין מסכים ----------
+let V='home',VA=null,lastMsgs=[];
+function go(v,a=null){V=v;VA=a;hl=null;if(v==='person'){const p=P(a);hl=p.driver?[p.id,...journey(p).map(r=>r.d)]:[...journey(p).map(r=>r.d),'self:'+p.id]}render();$('#view').scrollTop=0;if(!wide()&&sheetState==='peek')snap('half')}
+function render(msgs){if(msgs)lastMsgs=msgs;drawMap();
+ const nav=$('#nav'),view=$('#view');
+ if(V==='home'){nav.innerHTML='';view.innerHTML=home()}
+ else if(V==='person'){nav.innerHTML=`<button class="back" data-go="home">הלו״ז</button>`;view.innerHTML=person(P(VA))}
+ else if(V==='edit'){nav.innerHTML=`<button class="back" data-go="home">ביטול</button><button class="done" data-act="plan">סדר נסיעה</button>`;view.innerHTML=edit()}
+ else if(V==='who'){nav.innerHTML=`<button class="back" data-act="whoBack">הטיול</button>`;view.innerHTML=who(P(VA))}
+}
+const dayTxt=()=>{if(!S.trip.date)return '';try{return new Date(S.trip.date+'T12:00').toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'numeric'})+' · '}catch(e){return ''}};
+const msgsHtml=()=>[...planWarn.map(m=>({m})),...lastMsgs].map(w=>`<div class="${w.t==='ok'?'tip':'warn'}">${esc(w.m)}</div>`).join('');
+function leaveOf(p){if(p.driver)return R.drv[p.id].dep[0];if(R.self[p.id])return leaveSelf(p.id);const r=journey(p)[0];if(!r)return null;const X=R.drv[r.d];return X.arr[X.rt.indexOf(r.at)]-S.opt.ready}
+function roleOf(p){
+ if(p.driver){const rs=(R?.riders[p.id]||[]).map(r=>r.p.name);return 'נוהג/ת'+(rs.length?' · אוסף/ת את '+rs.join(', '):'')}
+ const J=journey(p);if(!J.length)return 'עדיין בלי רכב';
+ return 'עם '+J.map(r=>P(r.d).name).join(', ואחר כך עם ')+(R?.self[p.id]?' · מגיע/ה לבד ל'+R.self[p.id].to.name:'');
+}
+function home(){
+ const head=`<h1 class="title">${esc(S.trip.title||'נסיעה משותפת')}</h1><p class="sub">${dayTxt()}${S.trip.dest?'מגיעים ל'+esc(S.trip.dest.name)+' ב-<span class="n">'+esc(S.trip.arrive)+'</span>':'עוד לא נבחר יעד'}</p>`;
+ if(!S.trip.dest||!S.people.length)return head+`<div class="tip">מוסיפים לאן נוסעים, מתי רוצים להגיע ומי בא. השאר מחושב לבד.</div><button class="pri" data-go="edit">בואו נתחיל</button>`;
+ if(document.body.classList.contains('busy'))return head+`<div class="spin">מחשב את הדרך של כולם…</div>`;
+ if(!R)return head+msgsHtml()+`<button class="pri" data-act="plan">סדר לי את הנסיעה</button><button class="sec" data-go="edit">עריכת הטיול</button>`;
+ const rows=S.people.map(p=>({p,t:leaveOf(p)})).sort((a,b)=>(a.t??1e9)-(b.t??1e9));
+ return head+msgsHtml()+`<div class="cap">מתי כל אחד יוצא מהבית</div><div class="grp">${rows.map(({p,t})=>{const c=p.driver?p.color:(journey(p)[0]?P(journey(p)[0].d).color:'#9ca3af');
+  return `<button class="cell chev" data-go="person" data-id="${p.id}"><span class="av" style="--c:${c}">${esc(first(p.name))}</span><span class="bd"><b style="font-weight:600">${esc(p.name)}</b><small>${esc(roleOf(p))}</small></span><span class="tm n">${t==null?'–':fmt(t)}</span></button>`}).join('')}</div>
+ <a class="pri" href="https://wa.me/?text=${encodeURIComponent(allText(rows))}" target="_blank" rel="noopener">שליחת הלו״ז לקבוצה</a>
+ <button class="sec" data-go="edit">עריכת הטיול</button>
+ <p class="foot">הזמנים מחושבים לפי המסלול האמיתי בכבישים ותוספת קטנה לעומסים. ביום הנסיעה כדאי לבדוק גם בוויז.</p>`;
+}
+function allText(rows){return `*${S.trip.title}*\nמגיעים ל${S.trip.dest.name} ב-${S.trip.arrive}\n\nמתי יוצאים מהבית:\n`+rows.map(({p,t})=>`${t==null?'–':fmt(t)}  ${p.name} – ${roleOf(p)}`).join('\n')}
 function leaveSelf(id){const p=P(id),r0=journey(p)[0],X=R.drv[r0.d],bi=X.rt.indexOf(r0.at);return X.arr[bi]-S.opt.ready-R.self[id].leg.t}
-const A_=(href,txt)=>`<a class="lnk" href="${esc(href)}" target="_blank" rel="noopener">${esc(txt)}</a>`;
-const parkL=l=>A_(wazePark(l),'חניה בוויז')+A_(gPark(l),'חניה בגוגל');
-function card(p){
- const owe=Object.entries(R.owe).filter(([k])=>k.startsWith(p.id+'>')).map(([k,v])=>`₪${Math.round(v)} ל${esc(P(k.split('>')[1]).name)}`);
- const due=Object.entries(R.owe).filter(([k])=>k.endsWith('>'+p.id)).map(([k,v])=>`${esc(P(k.split('>')[0]).name)} ₪${Math.round(v)}`);
- let steps='',leave,txt=[];
- const add=(t,h,l='')=>{steps+=`<li><span class="t n">${fmt(t)}</span><div>${h}${l?`<div class="lnks">${l}</div>`:''}</div></li>`;txt.push(fmt(t)+' '+h.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim())};
- if(p.driver){const X=R.drv[p.id];leave=X.dep[0];
-  add(X.dep[0],`יציאה מהבית`,A_(waze(X.locs[1]),'וויז'));
+
+// ---------- כרטיס אישי ----------
+function person(p){
+ if(!p)return '';
+ if(!R)return `<h1 class="title">${esc(p.name)}</h1><button class="pri" data-act="plan">סדר לי את הנסיעה</button>`;
+ const st=[],c0=p.driver?p.color:(journey(p)[0]?P(journey(p)[0].d).color:'#9ca3af');
+ const add=(t,x,small='',links='',c=c0)=>st.push({t,x,small,links,c});
+ let navTo=null,navTxt='';
+ const nav=l=>`<a class="lk" href="${waze(l)}" target="_blank" rel="noopener">ניווט</a>`,park=l=>`<a class="lk" href="${wazePark(l)}" target="_blank" rel="noopener">חניה</a>`;
+ if(p.driver){const X=R.drv[p.id];navTo=X.locs[1];navTxt='ניווט בוויז';
+  add(X.dep[0],'יוצאים מהבית');
   for(let i=1;i<X.rt.length;i++){const l=X.locs[i],last=i===X.rt.length-1;
-   const on=(R.riders[p.id]||[]).filter(r=>r.bi===i).map(r=>r.p.name),off=(R.riders[p.id]||[]).filter(r=>r.ai===i).map(r=>r.p.name);
-   let h=esc(l.kind==='home'?'איסוף מ'+l.name:l.name);
-   if(on.length)h+=`<small>עולים: ${esc(on.join(', '))}</small>`;if(off.length&&!last)h+=`<small>יורדים: ${esc(off.join(', '))}</small>`;
-   const lg=X.legs[i-1];
-   if(!last){const w=X.dep[i]-X.arr[i]-S.opt.dwell;h+=`<small>${fmtD(lg.t)} · <span class="n">${lg.km.toFixed(0)}</span> ק״מ${w>0.5?` · מחכים ${fmtD(w)}, ממשיכים ב-${T_(X.dep[i])}`:''}</small>`}
-   else h+=`<small>${X.rt[i]==='DEST'?'הגעה ליעד':'חונים וממשיכים עם '+esc(P(p.cont).name)} · <span class="n">${lg.km.toFixed(0)}</span> ק״מ</small>`;
-   add(X.arr[i],h,(!last?A_(waze(X.locs[i+1]),'וויז'):'')+(l.kind!=='home'?parkL(l):''))}
+   const on=(R.riders[p.id]||[]).filter(r=>r.bi===i).map(r=>r.p.name),off=(R.riders[p.id]||[]).filter(r=>r.ai===i&&!last).map(r=>r.p.name);
+   const w=last?0:X.dep[i]-X.arr[i]-S.opt.dwell;
+   let x=l.kind==='home'?`אוספים את ${esc(P(l.pid).name)}`:(last&&X.rt[i]==='DEST'?'מגיעים ליעד':esc(l.name));
+   let sm=l.kind==='home'?esc(l.short):(last&&X.rt[i]==='DEST'?esc(l.name):'');
+   if(l.kind!=='home'&&on.length)sm+=(sm?' · ':'')+'עולים: '+esc(on.join(', '));
+   if(off.length)sm+=(sm?' · ':'')+'יורדים: '+esc(off.join(', '));
+   if(w>0.5)sm+=(sm?' · ':'')+'מחכים '+fmtD(w);
+   if(last&&X.rt[i]!=='DEST')sm+=(sm?' · ':'')+'משאירים את הרכב וממשיכים עם '+esc(P(p.cont).name);
+   add(X.arr[i],x,sm,(i>1||true?nav(l):'')+(l.kind!=='home'?park(l):''))}
   if(p.end&&p.end!=='DEST')rideSteps(p,add,true);
- }else{const J=journey(p),X0=R.drv[J[0].d],bi=X0.rt.indexOf(J[0].at);
-  if(R.self[p.id]){const s=R.self[p.id];leave=leaveSelf(p.id);
-   add(leave,`יציאה מהבית ל${esc(s.to.name)}<small>${s.mode==='pedestrian'?'הליכה':'נסיעה לבד או הקפצה'} · ${fmtD(s.leg.t)} · להגיע ${S.opt.ready} דק׳ לפני</small>`,A_(waze(s.to),'וויז')+(s.mode==='auto'?parkL(s.to):''));
-  }else{leave=X0.arr[bi]-S.opt.ready;add(leave,`מוכנים למטה עם התיק`)}
+ }else{const J=journey(p);if(!J.length)return `<h1 class="title">${esc(p.name)}</h1><div class="warn">${esc(p.name)} עוד לא משובץ/ת לרכב.</div>`;
+  const X0=R.drv[J[0].d],bi=X0.rt.indexOf(J[0].at);
+  if(R.self[p.id]){const s=R.self[p.id];navTo=s.to;navTxt='ניווט לנקודת המפגש';
+   add(leaveSelf(p.id),'יוצאים מהבית',`${s.mode==='pedestrian'?'הולכים':'נוסעים לבד או מקפיצים'} ל${esc(s.to.name)} · ${fmtD(s.leg.t)}`);
+  }else add(X0.arr[bi]-S.opt.ready,'מחכים למטה עם התיק','');
   rideSteps(p,add,false);
  }
- const X=p.driver&&R.drv[p.id];
- const share=`*${S.trip.title}* – הלו״ז של ${p.name}:\n`+txt.join('\n');
- const c=p.driver?p.color:P(journey(p)[0].d).color;
- const role=p.driver?`נהג/ת · ${p.seats} מקומות · ${esc(p.home.name)}`:`נוסע/ת עם ${esc([...new Set(journey(p).map(r=>P(r.d).name))].join(' ← '))} · ${esc(p.home.name)}`;
- return `<details class="item" style="--c:${c}"><summary><div class="who"><b>${esc(p.name)}</b><small>${role}</small></div><div class="lv"><small>${R.self[p.id]||p.driver?'יוצאים':'מוכנים'}</small><b class="n">${fmt(leave)}</b></div></summary>
- <ul class="steps">${steps}</ul>
- <div class="ft">${X?`<span>נהיגה ${fmtD(X.legs.reduce((a,l)=>a+l.t,0))} · <span class="n">${Math.round(X.km)}</span> ק״מ · דלק כ-₪<span class="n">${Math.round(X.cost)}</span>${X.toll?' · כולל אגרה':''}</span>`:''}
- ${due.length?`<span>משתתפים בדלק: ${due.join(', ')}</span>`:''}${owe.length?`<span>ההשתתפות שלך בדלק: ${owe.join(', ')}</span>`:''}
- <div class="lnks">${X?A_(gmaps(X),'כל המסלול בגוגל'):''}${A_('https://wa.me/?text='+encodeURIComponent(share),'שליחה בוואטסאפ')}<a class="lnk" href="#" data-copy="${esc(share)}">העתקה</a></div></div></details>`;
+ const lv=leaveOf(p),pick=!p.driver&&!R.self[p.id];
+ const txt=`*${S.trip.title}* – הלו״ז של ${p.name}\n`+st.map(s=>`${fmt(s.t)}  ${s.x.replace(/<[^>]+>/g,'')}${s.small?' ('+s.small.replace(/<[^>]+>/g,'')+')':''}`).join('\n');
+ return `<div class="hero"><div class="k">${esc(p.name)}, ${pick?'להיות מוכנים ב-':'יוצאים מהבית ב-'}</div><div class="big n">${fmt(lv)}</div><div class="who">${esc(roleOf(p))}</div></div>
+ ${navTo?`<a class="pri" href="${waze(navTo)}" target="_blank" rel="noopener">${navTxt}</a>`:''}
+ <div class="cap">הדרך</div>
+ <ul class="tline">${st.map(s=>`<li style="--c:${s.c}"><span class="t n">${fmt(s.t)}</span><span class="pin"></span><span class="x">${s.x}${s.small?`<small>${s.small}</small>`:''}${s.links?`<div>${s.links}</div>`:''}</span></li>`).join('')}</ul>
+ <a class="sec" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">שליחה בוואטסאפ ל${esc(p.name)}</a>
+ ${p.driver?`<a class="sec" href="${gmaps(R.drv[p.id])}" target="_blank" rel="noopener">כל המסלול בגוגל מפות</a>`:''}`;
 }
 function rideSteps(p,add,isDrv){const J=journey(p);
  J.forEach((r,i)=>{const X=R.drv[r.d],bi=X.rt.indexOf(r.at),al=J[i+1]?J[i+1].at:'DEST',ai=X.rt.indexOf(al),l=X.locs[bi];
-  if(isDrv||i>0){const pa=i===0?R.drv[p.id].arr.at(-1):R.drv[J[i-1].d].arr[R.drv[J[i-1].d].rt.indexOf(r.at)];
-   add(X.dep[bi],`עוברים לרכב של ${esc(X.d.name)}<small>${esc(l.name)} · מחכים ${fmtD(X.dep[bi]-pa)}</small>`)}
-  else add(X.arr[bi],`${esc(X.d.name)} אוסף/ת ${l.kind==='home'&&l.pid===p.id?'מהבית':'ב'+esc(l.name)}`);
-  const L2=X.locs[ai];add(X.arr[ai],al==='DEST'?`הגעה ליעד<small>${esc(L2.name)}</small>`:`יורדים ב${esc(L2.name)}`,al==='DEST'?parkL(L2):'');
+  if(isDrv||i>0)add(X.dep[bi],`עוברים לרכב של ${esc(X.d.name)}`,esc(l.name),'',X.d.color);
+  else add(X.arr[bi],`${esc(X.d.name)} ${l.kind==='home'&&l.pid===p.id?'מגיע/ה לאסוף אותך':'אוסף/ת אותך'}`,l.kind==='home'&&l.pid===p.id?'':esc(l.name),'',X.d.color);
+  const L2=X.locs[ai];if(al==='DEST')add(X.arr[ai],'מגיעים ליעד',esc(L2.name),`<a class="lk" href="${wazePark(L2)}" target="_blank" rel="noopener">חניה</a>`,X.d.color);
+  else add(X.arr[ai],`יורדים ב${esc(L2.name)}`,'','',X.d.color);
  });}
 function gmaps(X){const o=X.locs[0],d=X.locs.at(-1),w=X.locs.slice(1,-1).map(l=>l.lat+','+l.lon).join('|');return `https://www.google.com/maps/dir/?api=1&origin=${o.lat},${o.lon}&destination=${d.lat},${d.lon}${w?'&waypoints='+encodeURIComponent(w):''}&travelmode=driving`}
 
-// ---------- עריכה ----------
-const locBox=(l,act,id)=>`<div class="loc"><span>${l?esc(l.name):'<i>לא נבחר</i>'}</span><button class="btn sm" data-act="${act}" data-id="${id}" data-how="search">חיפוש</button><button class="btn sm" data-act="${act}" data-id="${id}" data-how="map">במפה</button></div>`;
-function refOpts(sel,me){const o=[];S.places.forEach(pl=>o.push(['P:'+pl.id,pl.name]));S.people.forEach(p=>{if(p.home&&p.id!==me)o.push(['H:'+p.id,'הבית של '+p.name])});
- return o.map(([v,t])=>`<option value="${v}" ${v===sel?'selected':''}>${esc(t)}</option>`).join('')}
-const TRAF=[[1,'ריק'],[1.1,'רגיל'],[1.25,'עומס'],[1.4,'שיא'],[1.6,'פקקים']];
-function panel(){
- const o=S.opt,t=S.trip;
- $('#t-trip').innerHTML=`<h3>הטיול</h3>
- <label class="fld">שם<input class="inp" data-k="trip.title" value="${esc(t.title)}"></label>
- <div class="fld">יעד${locBox(t.dest,'dest','')}</div>
- <div class="g2"><label class="fld">תאריך<input class="inp" type="date" data-k="trip.date" value="${esc(t.date)}"></label><label class="fld">שעת הגעה<input class="inp" type="time" data-k="trip.arrive" value="${esc(t.arrive)}"></label></div>
- <h3>מסלול</h3>
- <label class="row"><span>כבישי אגרה<small>כביש 6, מנהרות הכרמל</small></span><input type="checkbox" class="sw" data-k="opt.tolls" ${o.tolls?'checked':''}></label>
- <label class="row"><span>עקיפת אזורים מסוכנים<small>ערי שטח A, באדום במפה</small></span><input type="checkbox" class="sw" data-k="opt.danger" ${o.danger?'checked':''}></label>
- <div class="fld">עומס תנועה<div class="seg">${TRAF.map(([v,x])=>`<button data-act="traf" data-v="${v}" aria-pressed="${+o.traffic===v}">${x}</button>`).join('')}</div></div>
- <h3>נקודות מפגש</h3>
- ${S.places.map(pl=>`<div class="pair"><input class="inp" data-k="place.${pl.id}.name" value="${esc(pl.name)}" aria-label="שם הנקודה"><button class="icon" data-act="placeLoc" data-id="${pl.id}" data-how="search" aria-label="מיקום" title="מיקום">⌖</button><button class="icon" data-act="park" data-id="${pl.id}" aria-label="חניונים" title="חניונים">P</button><button class="icon" data-act="delPlace" data-id="${pl.id}" aria-label="מחיקה">✕</button></div>`).join('')}
- <div class="pair"><button class="ghost" data-act="addPlace">+ נקודת מפגש</button></div>
- <h3>זמנים ודלק</h3>
- <div class="g2"><label class="fld">עצירה בתחנה (דק׳)<input class="inp n" type="number" inputmode="numeric" min="0" data-k="opt.dwell" data-num value="${o.dwell}"></label>
- <label class="fld">מרווח בהחלפה (דק׳)<input class="inp n" type="number" inputmode="numeric" min="0" data-k="opt.buffer" data-num value="${o.buffer}"></label>
- <label class="fld">מוכנים לפני איסוף (דק׳)<input class="inp n" type="number" inputmode="numeric" min="0" data-k="opt.ready" data-num value="${o.ready}"></label>
- <label class="fld">דלק (₪ לליטר)<input class="inp n" type="number" inputmode="decimal" step="0.1" data-k="opt.fuel" data-num value="${o.fuel}"></label>
- <label class="fld">צריכה (ק״מ לליטר)<input class="inp n" type="number" inputmode="decimal" step="0.5" data-k="opt.kmpl" data-num value="${o.kmpl}"></label></div>
- <h3>קובץ</h3>
- <div class="pair"><button class="btn" data-act="exp" style="flex:1">שמירה לקובץ</button><button class="btn" data-act="imp" style="flex:1">טעינה מקובץ</button></div>
- <p class="foot">הנתונים נשמרים בדפדפן הזה בלבד. כדי לשתף טיול, שמרו לקובץ ושלחו אותו.</p>`;
- let h='<div class="pair"><button class="ghost" data-act="addP" data-drv="1">+ נהג/ת</button><button class="ghost" data-act="addP">+ נוסע/ת</button></div>';
- for(const p of S.people){
-  h+=`<div class="ed" style="--c:${p.driver?p.color:'#d1d5db'}"><div class="pair"><input class="inp nm" data-k="p.${p.id}.name" value="${esc(p.name)}" aria-label="שם">
-  ${p.driver?`<input type="color" data-k="p.${p.id}.color" value="${p.color}" class="icon" style="padding:6px" aria-label="צבע">`:''}
-  <button class="icon" data-act="delP" data-id="${p.id}" aria-label="מחיקה">✕</button></div>
-  ${locBox(p.home,'home',p.id)}
-  <label class="row"><span>נוהג/ת ברכב</span><input type="checkbox" class="sw" data-k="p.${p.id}.driver" ${p.driver?'checked':''}></label>`;
-  if(p.driver){
-   h+=`<label class="fld">מקומות פנויים<input class="inp n" type="number" inputmode="numeric" min="1" max="8" data-k="p.${p.id}.seats" data-num value="${p.seats}"></label>
-   <div class="fld">תחנות בדרך, לפי הסדר<div class="chips">${p.stops.map((s,i)=>`<span class="chip">${esc(refName(s))}<button data-act="up" data-id="${p.id}" data-i="${i}" aria-label="להקדים">↑</button><button data-act="rmStop" data-id="${p.id}" data-i="${i}" aria-label="הסרה">✕</button></span>`).join('')||'<span class="foot">ישר ליעד</span>'}</div>
-   <select class="inp" data-act2="addStop" data-id="${p.id}"><option value="">+ הוספת תחנה</option>${refOpts('',p.id)}</select></div>
-   <label class="fld">הרכב מסיים ב<select class="inp" data-k="p.${p.id}.end"><option value="DEST">יעד הטיול</option>${S.places.map(pl=>`<option value="P:${pl.id}" ${p.end==='P:'+pl.id?'selected':''}>${esc(pl.name)} (חונים שם)</option>`).join('')}</select></label>
-   ${p.end&&p.end!=='DEST'?`<label class="fld">ממשיכים עם<select class="inp" data-k="p.${p.id}.cont"><option value="">בחירה</option>${drivers().filter(d=>d.id!==p.id).map(d=>`<option value="${d.id}" ${p.cont===d.id?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label>`:''}`;
-  }else{
-   h+=`<div class="fld">נוסע/ת עם (אפשר כמה רכבים ברצף)`;
-   (p.rides||[]).forEach((r,i)=>{h+=`<div class="ride"><select class="inp" data-k="ride.${p.id}.${i}.d" aria-label="נהג"><option value="">נהג/ת</option>${drivers().map(d=>`<option value="${d.id}" ${r.d===d.id?'selected':''}>${esc(d.name)}</option>`).join('')}</select>
-    <select class="inp" data-k="ride.${p.id}.${i}.at" aria-label="איפה עולים">${i?'<option value="">איפה עולים</option>':`<option value="H:${p.id}" ${r.at==='H:'+p.id?'selected':''}>מהבית</option>`}${refOpts(r.at,p.id)}</select>
-    <button class="icon sm" data-act="rmRide" data-id="${p.id}" data-i="${i}" aria-label="הסרה">✕</button></div>`});
-   h+=`<button class="btn sm" data-act="addRide" data-id="${p.id}">+ ${p.rides?.length?'מחליפים רכב בדרך':'שיבוץ לרכב'}</button></div>`;
-  }
-  h+='</div>';
- }
- if(!S.people.length)h+='<div class="empty">אין עדיין משתתפים. התחילו בנהג/ת.</div>';
- h+='<p class="foot">נוסע שעולה בנקודת מפגש – מחושבת גם הדרך שלו מהבית. נהג שמסיים בנקודת מפגש חונה שם וממשיך עם נהג אחר.</p>';
- $('#t-people').innerHTML=h;
-}
+// ---------- עריכת הטיול ----------
+function edit(){const t=S.trip;
+ return `<h1 class="title">הטיול</h1>
+ <div class="cap">לאן ומתי</div><div class="grp">
+  <button class="cell chev" data-act="pickDest"><span class="bd">לאן נוסעים</span><span class="val">${t.dest?esc(t.dest.name):'בחירה'}</span></button>
+  <label class="cell"><span class="bd">באיזה יום</span><input type="date" data-k="trip.date" value="${esc(t.date)}"></label>
+  <label class="cell"><span class="bd">מגיעים בשעה</span><input type="time" data-k="trip.arrive" value="${esc(t.arrive)}"></label>
+ </div>
+ <div class="cap">מי בא</div><div class="grp">
+  ${S.people.map(p=>`<button class="cell chev" data-act="who" data-id="${p.id}"><span class="av" style="--c:${p.driver?p.color:'#c7c7cc'}">${esc(first(p.name))}</span><span class="bd">${esc(p.name||'בלי שם')}<small>${p.home?esc(p.home.name):'חסר מאיפה יוצאים'}${p.driver?' · נוהג/ת, '+p.seats+' מקומות':''}</small></span></button>`).join('')}
+  <button class="cell add" data-act="addP">+ הוספת אדם</button>
+ </div>
+ <div class="cap">בדרך</div><div class="grp">
+  <label class="cell sw-row"><span class="bd">כבישי אגרה<small>כביש 6 ומנהרות הכרמל</small></span><input type="checkbox" class="sw" data-k="opt.tolls" ${S.opt.tolls?'checked':''}></label>
+  <label class="cell sw-row"><span class="bd">לעקוף אזורים מסוכנים</span><input type="checkbox" class="sw" data-k="opt.danger" ${S.opt.danger?'checked':''}></label>
+ </div>
+ <button class="pri" data-act="plan">סדר לי את הנסיעה</button>
+ <div class="cap">עוד</div><div class="grp">
+  <label class="cell chev"><span class="bd">שם הטיול</span><input class="txt" style="text-align:left;flex:0 1 55%" data-k="trip.title" value="${esc(t.title)}"></label>
+  <button class="cell chev" data-act="examples"><span class="bd">לראות דוגמה</span></button>
+  <button class="cell danger" data-act="reset">טיול חדש</button>
+ </div>`;}
+let EXI=0;const EXK=['north','south','samaria'];
+function who(p){if(!p)return '';const D=drivers().filter(d=>d.id!==p.id&&(d.end||'DEST')==='DEST');
+ return `<div class="grp" style="margin-top:6px">
+  <label class="cell"><span class="av" style="--c:${p.driver?p.color:'#c7c7cc'}">${esc(first(p.name))}</span><input class="txt" id="pname" data-k="p.${p.id}.name" value="${esc(p.name)}" placeholder="שם" autocomplete="off" enterkeyhint="done"></label>
+  <button class="cell chev" data-act="pickHome" data-id="${p.id}"><span class="bd">יוצא/ת מ</span><span class="val">${p.home?esc(p.home.name):'בחירה'}</span></button>
+ </div>
+ <div class="grp" style="margin-top:16px">
+  <label class="cell sw-row"><span class="bd">יש רכב ונוהג/ת</span><input type="checkbox" class="sw" data-k="p.${p.id}.driver" ${p.driver?'checked':''}></label>
+  ${p.driver?`<div class="cell"><span class="bd">מקומות פנויים לנוסעים</span><span class="step"><button data-act="seat" data-d="-1" aria-label="פחות">−</button><span class="n">${p.seats}</span><button data-act="seat" data-d="1" aria-label="יותר">+</button></span></div>`:''}
+ </div>
+ ${!p.driver?(p.manual?`<div class="cap">נוסע/ת עם</div><div class="tip">${esc(roleOf(p))}. זה תכנון מיוחד עם החלפת רכב.</div><button class="sec" data-act="unmanual">שיבוץ אוטומטי במקום</button>`:
+  `<div class="cap">נוסע/ת עם</div><div class="grp"><div class="chips"><button data-act="pref" data-v="" aria-pressed="${!p.pref}">מי שהכי נוח</button>${D.map(d=>`<button data-act="pref" data-v="${d.id}" aria-pressed="${p.pref===d.id}">${esc(d.name)}</button>`).join('')}</div></div>`):''}
+ <div class="grp" style="margin-top:24px"><button class="cell danger" data-act="delP">הסרה מהטיול</button></div>`;}
+
+// ---------- אירועים ----------
 function setK(k,v){const a=k.split('.');
  if(a[0]==='trip')S.trip[a[1]]=v;else if(a[0]==='opt')S.opt[a[1]]=v;
- else if(a[0]==='place')S.places.find(x=>x.id===a[1])[a[2]]=v;
- else if(a[0]==='p'){const p=P(a[1]);p[a[2]]=v;if(a[2]==='driver'&&v)Object.assign(p,{color:p.color||COLORS[drivers().length%COLORS.length],seats:p.seats||4,stops:p.stops||[],end:'DEST',cont:''});if(a[2]==='driver')p.rides=p.rides||[]}
- else if(a[0]==='ride')P(a[1]).rides[+a[2]][a[3]]=v;
+ else if(a[0]==='p'){const p=P(a[1]);p[a[2]]=v;if(a[2]==='driver'){if(v)Object.assign(p,{color:p.color||COLORS[drivers().length%COLORS.length],seats:p.seats||4,stops:p.stops||[],end:'DEST',cont:''});else{p.rides=[];p.manual=false;S.people.forEach(x=>{if(x.pref===p.id)x.pref='';if(!x.driver&&x.manual&&journey(x).some(r=>r.d===p.id)){x.manual=false}})}}}
 }
-const changed=()=>{R=null;lastMsgs=[];save();panel();render()};
-const sheet=$('#sheet');
-sheet.addEventListener('change',e=>{const el=e.target;
- if(el.dataset.act2==='addStop'){if(el.value){const p=P(el.dataset.id);if(!p.stops.includes(el.value))p.stops.push(el.value)}}
- else if(el.dataset.k){let v=el.type==='checkbox'?el.checked:el.value;if('num' in el.dataset)v=+v;setK(el.dataset.k,v)}
- else return;changed()});
-sheet.addEventListener('click',e=>{
- const tb=e.target.closest('[data-tab]');if(tb){setTab(tb.dataset.tab);return}
- const cp=e.target.closest('[data-copy]');if(cp){e.preventDefault();navigator.clipboard.writeText(cp.dataset.copy).then(()=>hint('הועתק'),()=>hint('לא הצלחתי להעתיק'));return}
- const b=e.target.closest('[data-act]');if(!b)return;const {act,id,i,how}=b.dataset;const p=id&&P(id);
- if(act==='calc')compute();
- else if(act==='traf'){S.opt.traffic=+b.dataset.v;changed()}
- else if(act==='dest')pick(how,l=>{S.trip.dest=l;changed()});
- else if(act==='home')pick(how,l=>{p.home=l;changed()});
- else if(act==='placeLoc')pick(how,l=>{Object.assign(S.places.find(x=>x.id===id),{lat:l.lat,lon:l.lon});changed()});
- else if(act==='addPlace')pick('search',l=>{S.places.push({id:uid(),...l});changed()});
- else if(act==='delPlace'){S.places=S.places.filter(x=>x.id!==id);changed()}
- else if(act==='park')parking(S.places.find(x=>x.id===id));
- else if(act==='addP'){const d=!!b.dataset.drv,n={id:uid(),name:d?'נהג/ת חדש/ה':'נוסע/ת חדש/ה',driver:d,home:null,rides:[]};if(d)Object.assign(n,{color:COLORS[drivers().length%COLORS.length],seats:4,stops:[],end:'DEST',cont:''});S.people.push(n);changed()}
- else if(act==='delP'){S.people=S.people.filter(x=>x.id!==id);S.people.forEach(x=>{if(x.stops)x.stops=x.stops.filter(s=>s!=='H:'+id);if(x.rides)x.rides=x.rides.filter(r=>r.d!==id);if(x.cont===id)x.cont=''});changed()}
- else if(act==='up'){if(+i>0){const s=p.stops;[s[i-1],s[i]]=[s[i],s[i-1]]}changed()}
- else if(act==='rmStop'){p.stops.splice(+i,1);changed()}
- else if(act==='addRide'){p.rides=p.rides||[];p.rides.push({d:'',at:p.rides.length?'':'H:'+p.id});changed()}
- else if(act==='rmRide'){p.rides.splice(+i,1);changed()}
- else if(act==='exp'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download=(S.trip.title||'trip')+'.json';a.click()}
- else if(act==='imp')$('#imp').click();
+const dirty=()=>{R=null;lastMsgs=[];planWarn=[];save()};
+$('#view').addEventListener('change',e=>{const el=e.target;if(!el.dataset.k)return;setK(el.dataset.k,el.type==='checkbox'?el.checked:el.value);dirty();if(el.type!=='text'||el.id!=='pname')render()});
+$('#view').addEventListener('input',e=>{const el=e.target;if(el.dataset.k&&el.type!=='checkbox'&&el.classList.contains('txt')){setK(el.dataset.k,el.value);save()}});
+document.addEventListener('click',e=>{
+ const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go,g.dataset.id);return}
+ const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,p=VA&&P(VA);
+ if(a==='plan'){if(!S.trip.dest){hint('חסר לאן נוסעים');return}const miss=S.people.find(x=>!x.home);if(miss){hint(`חסר מאיפה ${miss.name||'מישהו'} יוצא/ת`);go('who',miss.id);return}if(!drivers().length){hint('צריך לפחות מישהו אחד עם רכב');return}plan()}
+ else if(a==='pickDest')pick(l=>{S.trip.dest=l;dirty();render()},'לאן נוסעים?');
+ else if(a==='who')go('who',b.dataset.id);
+ else if(a==='whoBack'){if(p&&!p.name.trim()&&!p.home)delP(p.id);go('edit')}
+ else if(a==='addP'){const n={id:uid(),name:'',driver:false,home:null,rides:[],manual:false,pref:''};S.people.push(n);dirty();go('who',n.id);setTimeout(()=>$('#pname')?.focus(),50)}
+ else if(a==='pickHome')pick(l=>{P(b.dataset.id).home=l;dirty();render()},'מאיפה יוצאים?');
+ else if(a==='seat'){p.seats=Math.max(1,Math.min(8,(p.seats||4)+ +b.dataset.d));dirty();render()}
+ else if(a==='pref'){p.pref=b.dataset.v;dirty();render()}
+ else if(a==='unmanual'){p.manual=false;p.rides=[];dirty();render()}
+ else if(a==='delP'){delP(p.id);go('edit')}
+ else if(a==='examples'){const k=EXK[EXI++%EXK.length];S=prepare(EX[k]());parkLay.clearLayers();plan()}
+ else if(a==='reset'){S=EX.empty();S.trip.title='הטיול שלנו';dirty();go('edit')}
 });
-function setTab(t){document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));['plan','people','trip'].forEach(x=>$('#t-'+x).hidden=x!==t);if(phone()&&sheetState==='peek')snap('half')}
+function delP(id){S.people=S.people.filter(x=>x.id!==id);S.people.forEach(x=>{if(x.stops)x.stops=x.stops.filter(s=>s!=='H:'+id);if(x.rides)x.rides=x.rides.filter(r=>r.d!==id);if(x.cont===id){x.cont='';x.end='DEST'}if(x.pref===id)x.pref=''});dirty()}
 
-// ---------- רמז קצר ----------
-let hintT;
-function hint(t,ms=6000){const h=$('#hint');h.textContent=t;h.classList.add('on');clearTimeout(hintT);if(ms)hintT=setTimeout(()=>h.classList.remove('on'),ms)}
-const unhint=()=>{clearTimeout(hintT);$('#hint').classList.remove('on')};
+// ---------- הודעה קצרה ----------
+let hintT;function hint(t,ms=3500){const h=$('#hint');h.textContent=t;h.classList.add('on');clearTimeout(hintT);if(ms)hintT=setTimeout(()=>h.classList.remove('on'),ms)}
 
-// ---------- בחירת מיקום ----------
-let pickCb=null;
-function pick(how,cb){pickCb=cb;
- if(how==='map'){hint('הקישו על המפה כדי לבחור מקום',0);map.getContainer().style.cursor='crosshair';if(phone())snap('peek')}
- else{$('#find').classList.add('on');$('#res').innerHTML='';$('#q').value='';$('#q').focus()}}
-function endPick(){pickCb=null;$('#find').classList.remove('on');map.getContainer().style.cursor='';unhint()}
-map.on('click',async e=>{if(!pickCb||$('#find').classList.contains('on'))return;const cb=pickCb;endPick();let name='נקודה במפה';
- try{const j=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&accept-language=he&zoom=16&lat=${e.latlng.lat}&lon=${e.latlng.lng}`)).json();if(j.name||j.address)name=j.name||[j.address.road,j.address.city||j.address.town||j.address.village].filter(Boolean).join(', ')||name}catch(x){}
- cb({name,lat:+e.latlng.lat.toFixed(5),lon:+e.latlng.lng.toFixed(5)});if(phone())snap('half')});
-let qT;
-async function search(){const q=$('#q').value.trim();if(q.length<2)return;$('#res').innerHTML='<li>מחפש…</li>';
- try{const j=await (await fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=il&accept-language=he&limit=7&q='+encodeURIComponent(q))).json();
-  $('#res').innerHTML=j.length?j.map((r,i)=>`<li data-i="${i}">${esc(r.name||r.display_name.split(',')[0])}<small>${esc(r.display_name)}</small></li>`).join(''):'<li>לא נמצא. נסו מילה אחרת, או בחרו במפה.</li>';
-  $('#res').onclick=e=>{const li=e.target.closest('li[data-i]');if(!li)return;const r=j[+li.dataset.i],cb=pickCb;endPick();cb({name:r.name||r.display_name.split(',')[0],lat:+(+r.lat).toFixed(5),lon:+(+r.lon).toFixed(5)})};
- }catch(x){$('#res').innerHTML='<li>החיפוש לא זמין כרגע</li>'}}
-$('#q').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(search,700)});
+// ---------- חיפוש מקום ----------
+let pickCb=null,qT;
+function pick(cb,ph){pickCb=cb;$('#q').placeholder=ph||'עיר, רחוב או מקום';$('#q').value='';$('#res').innerHTML=`<div class="grp"><button class="cell add" data-mapPick="1">בחירה על המפה</button></div>`;$('#find').classList.add('on');setTimeout(()=>$('#q').focus(),60)}
+function closeFind(){$('#find').classList.remove('on')}
+$('#qx').onclick=()=>{pickCb=null;closeFind()};
+async function search(){const q=$('#q').value.trim();if(q.length<2)return;$('#res').innerHTML='<div class="spin">מחפש…</div>';
+ try{const j=await (await fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=il&accept-language=he&limit=8&q='+encodeURIComponent(q))).json();
+  $('#res').innerHTML=j.length?`<div class="grp">${j.map((r,i)=>`<button class="cell" data-i="${i}"><span class="bd">${esc(r.name||r.display_name.split(',')[0])}<small>${esc(r.display_name.split(',').slice(1,3).join(','))}</small></span></button>`).join('')}</div>`:'<div class="tip">לא נמצא. נסו לכתוב אחרת, או לבחור על המפה.</div><div class="grp"><button class="cell add" data-mapPick="1">בחירה על המפה</button></div>';
+  $('#res').onclick=e=>{const c=e.target.closest('[data-i]');if(c){const r=j[+c.dataset.i],cb=pickCb;pickCb=null;closeFind();cb({name:r.name||r.display_name.split(',')[0],lat:+(+r.lat).toFixed(5),lon:+(+r.lon).toFixed(5)})}else if(e.target.closest('[data-mapPick]'))mapPick()};
+ }catch(x){$('#res').innerHTML='<div class="warn">החיפוש לא זמין כרגע. נסו שוב.</div>'}}
+$('#res').addEventListener('click',e=>{if(e.target.closest('[data-mapPick]')&&!$('#res').onclick)mapPick()});
+function mapPick(){closeFind();hint('הקישו על המקום במפה',0);if(!wide())snap('peek')}
+$('#q').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(search,600)});
 $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){clearTimeout(qT);search()}});
-$('#qx').onclick=endPick;
-document.addEventListener('keydown',e=>{if(e.key==='Escape')endPick()});
+map.on('click',async e=>{if(!pickCb)return;const cb=pickCb;pickCb=null;$('#hint').classList.remove('on');let name='נקודה במפה';
+ try{const j=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&accept-language=he&zoom=16&lat=${e.latlng.lat}&lon=${e.latlng.lng}`)).json();if(j.name||j.address)name=j.name||[j.address.road,j.address.city||j.address.town||j.address.village].filter(Boolean).join(', ')||name}catch(x){}
+ cb({name,lat:+e.latlng.lat.toFixed(5),lon:+e.latlng.lng.toFixed(5)});if(!wide())snap('half')});
 
-// ---------- חניונים ----------
-async function parking(pl){parkLay.clearLayers();hint('מחפש חניונים ליד '+pl.name+'…',0);
- try{const q=`[out:json][timeout:20];nwr["amenity"="parking"]["access"!~"private|no"](around:900,${pl.lat},${pl.lon});out center tags 25;`;
-  const ask=u=>fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}}).then(r=>{if(!r.ok)throw 0;return r.json()});
-  const later=(u,ms)=>new Promise(r=>setTimeout(r,ms)).then(()=>ask(u));
-  const M='https://overpass-api.de/api/interpreter';
-  const j=await Promise.any([ask(M),later(M,4000),later(M,12000),ask('https://overpass.kumi.systems/api/interpreter'),ask('https://overpass.private.coffee/api/interpreter')]);
-  const list=j.elements.map(e=>({lat:e.lat??e.center.lat,lon:e.lon??e.center.lon,t:e.tags||{}})).map(x=>({...x,d:hav(pl.lat,pl.lon,x.lat,x.lon)})).sort((a,b)=>a.d-b.d).slice(0,12);
-  list.forEach(x=>L.marker([x.lat,x.lon],{icon:dot('park','','P',20)}).bindPopup(`<b>${esc(x.t.name||'חניון')}</b><br><span class="n">${Math.round(x.d*1000)}</span> מ׳ מ${esc(pl.name)}${x.t.fee?'<br>'+(x.t.fee==='no'?'חינם':'בתשלום'):''}${x.t.capacity?'<br><span class="n">'+esc(x.t.capacity)+'</span> מקומות':''}<br><a href="${waze(x)}" target="_blank" rel="noopener">ניווט בוויז</a>`).addTo(parkLay));
-  hint(list.length?`נמצאו ${list.length} חניונים ליד ${pl.name}`:'לא נמצאו חניונים במפה. נסו את קישורי החניה בלו״ז.');
-  if(list.length){if(phone())snap('peek');fit(list.map(x=>[x.lat,x.lon]).concat([[pl.lat,pl.lon]]))}
- }catch(e){hint('שרת החניונים עמוס. נסו שוב עוד רגע.')}}
-
-// ---------- חלונית נגררת (טלפון) ----------
+// ---------- חלונית נגררת ----------
 let sheetH=0,sheetState='half';
-const heights=()=>{const top=76+(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat'))||0);return {peek:132,half:Math.round(innerHeight*.5),full:innerHeight-top}};
+const H=()=>({peek:150,half:Math.round(innerHeight*.56),full:innerHeight-Math.max(24,(window.visualViewport?.offsetTop||0))-44});
 function setH(h){sheetH=h;document.documentElement.style.setProperty('--sheet-h',h+'px')}
-function snap(s){if(!phone()){setH(0);return}sheetState=s;setH(heights()[s])}
-let drag=null;
-const startDrag=e=>{if(!phone()||e.target.closest('button,select,input'))return;drag={y:e.clientY,h:sheetH,moved:false};sheet.classList.add('drag');e.currentTarget.setPointerCapture(e.pointerId)};
-const moveDrag=e=>{if(!drag)return;const dy=e.clientY-drag.y;if(Math.abs(dy)>4)drag.moved=true;const H=heights();setH(Math.max(H.peek,Math.min(H.full,drag.h-dy)))};
-const endDrag=()=>{if(!drag)return;sheet.classList.remove('drag');const H=heights();
- if(!drag.moved)snap(sheetState==='peek'?'half':sheetState==='half'?'full':'peek');
- else snap(Object.entries(H).sort((a,b)=>Math.abs(a[1]-sheetH)-Math.abs(b[1]-sheetH))[0][0]);drag=null};
-for(const el of [$('.grab'),$('.hd')]){el.addEventListener('pointerdown',startDrag);el.addEventListener('pointermove',moveDrag);el.addEventListener('pointerup',endDrag);el.addEventListener('pointercancel',endDrag)}
-addEventListener('resize',()=>snap(sheetState));
+function snap(s){if(wide()){setH(0);return}sheetState=s;setH(H()[s])}
+let drag=null;const sheet=$('#sheet');
+const sd=e=>{if(wide()||e.target.closest('button,a,input'))return;drag={y:e.clientY,h:sheetH,m:false};sheet.classList.add('drag');try{e.currentTarget.setPointerCapture(e.pointerId)}catch(x){}};
+const sm=e=>{if(!drag)return;const dy=e.clientY-drag.y;if(Math.abs(dy)>5)drag.m=true;const h=H();setH(Math.max(h.peek-30,Math.min(h.full,drag.h-dy)))};
+const su=()=>{if(!drag)return;sheet.classList.remove('drag');const h=H();if(!drag.m)snap(sheetState==='peek'?'half':sheetState==='half'?'full':'half');else{const v=sheetH-drag.h;snap(v>60?(sheetState==='peek'?'half':'full'):v<-60?(sheetState==='full'?'half':'peek'):sheetState)}drag=null};
+for(const el of [$('.grab'),$('#nav')]){el.addEventListener('pointerdown',sd);el.addEventListener('pointermove',sm);el.addEventListener('pointerup',su);el.addEventListener('pointercancel',su)}
+let rzT;addEventListener('resize',()=>{snap(sheetState);clearTimeout(rzT);rzT=setTimeout(()=>{map.invalidateSize();drawMap()},250)});
 
 // ---------- התחלה ----------
-const _compute=compute;
-compute=async()=>{setTab('plan');await _compute()};
-$('#calc').onclick=()=>compute();
-$('#ex').onchange=e=>{const v=e.target.value;if(!v)return;S=EX[v]();R=null;lastMsgs=[];parkLay.clearLayers();save();panel();render();e.target.value='';if(v!=='empty')compute();else setTab('trip')};
-$('#imp').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(!j.trip)throw 0;S=j;changed();hint('הטיול נטען')}catch(x){hint('הקובץ לא תקין')}};
-window.__S=()=>({S,R});
-snap('half');panel();render();compute();
+const _render=render;
+window.__S=()=>({S,R,V});
+if(!localStorage.getItem('shayara2'))S=prepare(EX.north());
+const _save=save;save=()=>{try{localStorage.setItem('shayara2','1')}catch(e){}_save()};
+snap('half');
+if(S.trip.dest&&S.people.length)plan();else render();
 }
 </script>
 </body>
