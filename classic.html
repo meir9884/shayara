@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#f2f2f7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="שיירה">
+<meta name="description" content="מתכננים נסיעה משותפת: מי אוסף את מי ומתי כל אחד יוצא מהבית.">
+<title>שיירה</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111827'/%3E%3Cpath d='M14 40h36M19 40v-7l6-9h14l6 9v7' stroke='%23fff' stroke-width='4' fill='none' stroke-linejoin='round'/%3E%3Ccircle cx='24' cy='42' r='4' fill='%23fff'/%3E%3Ccircle cx='40' cy='42' r='4' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--ink:#111827;--muted:#6b7280;--faint:#9ca3af;--line:rgba(17,24,39,.08);--sep:rgba(60,60,67,.14);--accent:#0b6bcb;--group:#fff;--bg:rgba(242,242,247,.94);--sheet-h:0px;--w:380px}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+html,body{margin:0;height:100%;overflow:hidden;font:15px/1.45 Heebo,-apple-system,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;background:#e5e7eb}
+button,input,select{font:inherit;color:inherit}
+button,a,[role=button],summary,label.sw-row{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{cursor:pointer;border:0;background:none;padding:0}
+input,select{font-size:16px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.n{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+#map{position:fixed;inset:0}
+
+/* החלונית */
+#sheet{position:fixed;z-index:5;display:flex;flex-direction:column;background:var(--bg);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);
+ box-shadow:0 -1px 0 var(--line),0 8px 30px rgba(17,24,39,.16)}
+@media (min-width:700px){#sheet{top:12px;bottom:12px;right:12px;width:var(--w);border-radius:18px;border:1px solid var(--line)}.grab{display:none}}
+@media (max-width:699px){#sheet{left:0;right:0;bottom:0;height:var(--sheet-h);border-radius:14px 14px 0 0;transition:height .3s cubic-bezier(.32,.72,0,1)}#sheet.drag{transition:none}}
+.grab{flex:none;height:22px;display:grid;place-items:center;touch-action:none;cursor:grab}
+.grab::before{content:"";width:36px;height:5px;border-radius:99px;background:rgba(60,60,67,.3)}
+.nav{flex:none;display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 8px;touch-action:none}
+.nav:empty{display:none}
+.back{display:flex;align-items:center;gap:2px;color:var(--accent);font-size:16px;font-weight:500;min-height:44px;padding:0 8px}
+.back::before{content:"";width:10px;height:10px;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:rotate(-45deg);margin-left:4px}
+.done{color:var(--accent);font-size:16px;font-weight:600;min-height:44px;padding:0 10px}
+#view{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 16px calc(24px + env(safe-area-inset-bottom))}
+
+/* טיפוגרפיה */
+.title{font-size:28px;font-weight:700;line-height:1.15;margin:2px 0 2px}
+.sub{color:var(--muted);font-size:15px;margin:0 0 14px}
+.cap{font-size:13px;color:var(--muted);margin:18px 14px 6px}
+.foot{font-size:12px;color:var(--faint);margin:14px 6px 0;line-height:1.5}
+
+/* קבוצות בסגנון אייפון */
+.grp{background:var(--group);border-radius:12px;overflow:hidden}
+.cell{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 14px;position:relative;width:100%;text-align:right;font-size:16px;background:var(--group)}
+.cell+.cell::before{content:"";position:absolute;top:0;left:0;right:14px;height:1px;background:var(--sep);transform:scaleY(.6)}
+.cell .bd{flex:1;display:grid}
+.cell .bd small{color:var(--muted);font-size:13px;line-height:1.35}
+.cell .val{color:var(--muted);font-size:15px;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.cell:active,a.cell:active{background:#e5e5ea}
+.chev::after{content:"";flex:none;width:8px;height:8px;border:solid #c4c4c7;border-width:0 0 2px 2px;transform:rotate(45deg);margin-right:2px}
+.cell input[type=date],.cell input[type=time]{border:0;background:#eeeef0;border-radius:8px;padding:5px 10px;font-size:16px;min-height:34px}
+.cell input.txt{flex:1;border:0;background:none;font-size:16px;padding:0;min-height:36px;outline:none}
+.dot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--c)}
+.av{flex:none;width:34px;height:34px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-weight:600;font-size:15px}
+.tm{font-size:20px;font-weight:600}
+.add{color:var(--accent);font-weight:500}
+.danger{color:#dc2626;justify-content:center;font-weight:500}
+
+/* מתג */
+.sw{appearance:none;-webkit-appearance:none;flex:none;width:51px;height:31px;border-radius:99px;background:#e5e5ea;position:relative;transition:background .2s;margin:0;cursor:pointer}
+.sw::after{content:"";position:absolute;top:2px;right:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.18);transition:transform .2s}
+.sw:checked{background:#34c759}.sw:checked::after{transform:translateX(-20px)}
+
+/* מונה */
+.step{display:flex;align-items:center;background:#eeeef0;border-radius:9px}
+.step button{width:44px;height:34px;font-size:20px;font-weight:500}
+.step span{min-width:22px;text-align:center;font-weight:600}
+
+/* צ'יפים */
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px}
+.chips button{min-height:36px;padding:0 14px;border-radius:999px;background:#eeeef0;font-size:15px;font-weight:500}
+.chips button[aria-pressed=true]{background:var(--ink);color:#fff}
+
+/* כפתורים */
+.pri{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border-radius:14px;background:var(--ink);color:#fff;font-size:17px;font-weight:600;margin-top:16px;text-decoration:none}
+.sec{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:14px;background:var(--group);color:var(--accent);font-size:16px;font-weight:500;margin-top:10px;text-decoration:none}
+.pri:active,.sec:active{transform:scale(.98);opacity:.9}
+.pri,.sec{transition:transform .1s ease-out}
+.lk{color:var(--accent);font-size:14px;font-weight:500;text-decoration:none;display:inline-flex;align-items:center;min-height:32px;margin-inline-end:16px}
+body.busy .pri{opacity:.5;pointer-events:none}
+
+/* הודעות */
+.warn{background:#fff6e8;color:#8a4b00;border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:10px;line-height:1.45}
+.tip{background:#eef6ff;color:#1e3a8a;border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:10px}
+.spin{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--muted);padding:30px 0;font-size:15px}
+.spin::before{content:"";width:18px;height:18px;border:2.5px solid #d1d5db;border-top-color:var(--ink);border-radius:50%;animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+
+/* כרטיס אישי */
+.hero{background:var(--group);border-radius:16px;padding:18px 16px;text-align:center}
+.hero .k{color:var(--muted);font-size:15px}
+.hero .big{font-size:52px;font-weight:700;line-height:1.05;margin:4px 0}
+.hero .who{font-size:15px;color:var(--ink)}
+.tline{list-style:none;margin:0;padding:6px 0;background:var(--group);border-radius:12px}
+.tline li{display:grid;grid-template-columns:54px 18px minmax(0,1fr);align-items:start;padding:6px 14px 6px 10px;position:relative}
+.tline .t{font-weight:600;font-size:15px;padding-top:1px;text-align:right}
+.tline .pin{width:12px;height:12px;border-radius:50%;border:3px solid var(--c);background:#fff;margin-top:5px;z-index:1}
+.tline li:not(:last-child)::after{content:"";position:absolute;right:76px;top:24px;bottom:-6px;width:2px;background:#e5e5ea;grid-column:1}
+.tline .x{font-size:15px;line-height:1.4}
+.tline .x small{display:block;color:var(--muted);font-size:13px}
+
+/* חיפוש */
+#find{position:fixed;inset:0;z-index:9;background:var(--bg);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);display:none;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 16px 0}
+#find.on{display:flex}
+@media (min-width:700px){#find{inset:12px auto auto 50%;transform:translateX(-50%);width:440px;max-height:70vh;border-radius:18px;box-shadow:0 8px 30px rgba(17,24,39,.2)}}
+.sbar{display:flex;gap:10px;align-items:center}
+.sbar input{flex:1;height:40px;border:0;border-radius:10px;background:rgba(118,118,128,.12);padding:0 12px;font-size:17px;outline:none}
+#res{overflow-y:auto;margin-top:12px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+#hint{position:fixed;z-index:8;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));background:rgba(17,24,39,.88);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:500;display:none;max-width:calc(100% - 32px);text-align:center}
+#hint.on{display:block}
+
+/* מפה */
+.mk{width:14px;height:14px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(17,24,39,.35)}
+.mk.meet{border-radius:4px;background:var(--ink)!important;width:16px;height:16px}
+.mk.dest{width:30px;height:30px;background:var(--ink)!important;color:#fff;display:grid;place-items:center;font-size:14px;border-width:3px}
+.mk.park{width:20px;height:20px;border-radius:6px;border-width:2px;background:#111827!important;color:#fff;font:700 11px/16px Heebo;text-align:center}
+.leaflet-container{font-family:Heebo,system-ui,sans-serif;background:#e5e7eb}
+.leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.6)!important}
+@media (max-width:699px){.leaflet-bottom{bottom:var(--sheet-h);transition:bottom .3s cubic-bezier(.32,.72,0,1)}}
+@media (min-width:700px){.leaflet-right .leaflet-control{margin-right:calc(var(--w) + 24px)}}
+@media (hover:hover) and (pointer:fine){button.cell:hover{background:#f5f5f7}.chips button:hover{background:#e5e5ea}.chips button[aria-pressed=true]:hover{background:var(--ink)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="map" aria-label="מפה"></div>
+<section id="sheet" aria-label="שיירה">
+ <div class="grab" aria-hidden="true"></div>
+ <div class="nav" id="nav"></div>
+ <div id="view"></div>
+</section>
+<div id="find" role="dialog" aria-label="חיפוש מקום">
+ <div class="sbar"><input id="q" placeholder="עיר, רחוב או מקום" enterkeyhint="search" autocomplete="off"><button class="done" id="qx">ביטול</button></div>
+ <div id="res"></div>
+</div>
+<div id="hint" role="status"></div>
+<span id="status" hidden></span>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+// ---------- נתונים ----------
+const COLORS=['#dc2626','#15803d','#9333ea','#ea580c','#0e7490','#be185d','#4d7c0f','#b45309'];
+const ZONES=[ // הערכה גסה: מרכזי ערי שטח A (רדיוס בק"מ)
+ ['ג׳נין',32.461,35.296,2.4],['טובאס',32.321,35.369,1.4],['טולכרם',32.312,35.035,2.0],['קלקיליה',32.190,34.978,1.0],
+ ['שכם',32.221,35.255,3.4],['רמאללה ואל-בירה',31.905,35.205,3.0],['יריחו',31.857,35.445,1.8],['בית לחם',31.705,35.205,2.4],
+ ['חברון',31.530,35.090,2.6],['יטא',31.446,35.090,1.6],['דורא',31.507,35.027,1.4]];
+const uid=()=>Math.random().toString(36).slice(2,8);
+const EX={
+ north:()=>({trip:{title:'טיול לבניאס',date:'2026-12-11',arrive:'10:00',dest:{name:'שמורת הבניאס – חניון המעיינות',lat:33.2483,lon:35.6936}},
+  opt:{tolls:true,danger:true,traffic:1.1,dwell:3,buffer:5,ready:5,fuel:7.2,kmpl:14},
+  places:[{id:'hd',name:'חניון רכבת חדרה מערב',lat:32.4378,lon:34.8994},{id:'gl',name:'צומת גולני',lat:32.7776,lon:35.4023}],
+  people:[
+   {id:'dani',name:'דני',driver:true,color:COLORS[0],seats:4,home:{name:'באר שבע',lat:31.2520,lon:34.7915},stops:['H:michal','P:hd','P:gl'],end:'DEST',cont:'',rides:[]},
+   {id:'yossi',name:'יוסי',driver:true,color:COLORS[1],seats:4,home:{name:'ירושלים',lat:31.7683,lon:35.2137},stops:['H:roni','P:gl'],end:'DEST',cont:'',rides:[]},
+   {id:'ori',name:'אורי',driver:true,color:COLORS[2],seats:3,home:{name:'חיפה',lat:32.7940,lon:34.9896},stops:['H:tamar'],end:'P:gl',cont:'yossi',rides:[]},
+   {id:'michal',name:'מיכל',driver:false,home:{name:'קריית גת',lat:31.6100,lon:34.7642},rides:[{d:'dani',at:'H:michal'}]},
+   {id:'shira',name:'שירה',driver:false,home:{name:'נתניה',lat:32.3215,lon:34.8532},rides:[{d:'dani',at:'P:hd'}]},
+   {id:'roni',name:'רוני',driver:false,home:{name:'מודיעין',lat:31.8980,lon:35.0104},rides:[{d:'yossi',at:'H:roni'}]},
+   {id:'tamar',name:'תמר',driver:false,home:{name:'נשר',lat:32.7660,lon:35.0440},rides:[{d:'ori',at:'H:tamar'},{d:'dani',at:'P:gl'}]}]}),
+ south:()=>({trip:{title:'זריחה במצפה רמון',date:'2026-12-11',arrive:'06:15',dest:{name:'מצפה רמון – מרכז המבקרים',lat:30.6100,lon:34.8015}},
+  opt:{tolls:true,danger:true,traffic:1,dwell:3,buffer:5,ready:5,fuel:7.2,kmpl:14},
+  places:[{id:'lh',name:'חניון רכבת להבים-רהט',lat:31.3705,lon:34.7980}],
+  people:[
+   {id:'gal',name:'גל',driver:true,color:COLORS[3],seats:4,home:{name:'ירושלים',lat:31.7683,lon:35.2137},stops:['P:lh'],end:'DEST',cont:'',rides:[]},
+   {id:'maya',name:'מאיה',driver:true,color:COLORS[4],seats:3,home:{name:'חיפה',lat:32.7940,lon:34.9896},stops:['H:ido'],end:'P:lh',cont:'gal',rides:[]},
+   {id:'ido',name:'עידו',driver:false,home:{name:'כפר סבא',lat:32.1750,lon:34.9070},rides:[{d:'maya',at:'H:ido'},{d:'gal',at:'P:lh'}]},
+   {id:'noam',name:'נועם',driver:false,home:{name:'באר שבע',lat:31.2520,lon:34.7915},rides:[{d:'gal',at:'P:lh'}]}]}),
+ samaria:()=>({trip:{title:'ערב גיבוש בקדומים',date:'2026-12-17',arrive:'18:00',dest:{name:'קדומים',lat:32.2130,lon:35.1600}},
+  opt:{tolls:true,danger:true,traffic:1.25,dwell:3,buffer:5,ready:5,fuel:7.2,kmpl:14},
+  places:[],
+  people:[
+   {id:'aviv',name:'אביב',driver:true,color:COLORS[5],seats:4,home:{name:'נוף הגליל',lat:32.7020,lon:35.3240},stops:['H:liat'],end:'DEST',cont:'',rides:[]},
+   {id:'alon',name:'אלון',driver:true,color:COLORS[6],seats:4,home:{name:'תל אביב',lat:32.0853,lon:34.7818},stops:['H:ben'],end:'DEST',cont:'',rides:[]},
+   {id:'liat',name:'ליאת',driver:false,home:{name:'עפולה',lat:32.6070,lon:35.2890},rides:[{d:'aviv',at:'H:liat'}]},
+   {id:'ben',name:'בן',driver:false,home:{name:'פתח תקווה',lat:32.0870,lon:34.8875},rides:[{d:'alon',at:'H:ben'}]}]}),
+ empty:()=>({trip:{title:'טיול חדש',date:'',arrive:'09:00',dest:null},opt:{tolls:true,danger:true,traffic:1.1,dwell:3,buffer:5,ready:5,fuel:7.2,kmpl:14},places:[],people:[]})
+};
+let S; try{S=JSON.parse(localStorage.getItem('shayara'))}catch(e){}
+if(!S||!S.trip) S=EX.north();
+let R=null; // תוצאות חישוב
+let save=()=>{try{localStorage.setItem('shayara',JSON.stringify(S))}catch(e){}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P=id=>S.people.find(p=>p.id===id);
+const drivers=()=>S.people.filter(p=>p.driver);
+function loc(ref){
+ if(ref==='DEST')return S.trip.dest&&{...S.trip.dest,kind:'dest'};
+ const [k,id]=ref.split(':');
+ if(k==='P'){const pl=S.places.find(x=>x.id===id);return pl&&{...pl,kind:'meet'}}
+ const p=P(id);return p&&p.home&&{...p.home,name:'הבית של '+p.name+' ('+p.home.name+')',short:p.home.name,kind:'home',pid:id};
+}
+const refName=r=>{const l=loc(r);return l?l.name:'?'};
+const route=d=>['H:'+d.id,...d.stops.filter(s=>s!=='H:'+d.id&&s!==d.end),d.end||'DEST'];
+function journey(p){ // רשימת נסיעות כנוסע/ת
+ if(p.driver) return (p.end&&p.end!=='DEST'&&p.cont)?[{d:p.cont,at:p.end}]:[];
+ return p.rides||[];
+}
+const fmt=m=>{let x=Math.round(m);let day='';if(x<0){x+=1440;day=' (יום קודם)'}return String(Math.floor(x/60)%24).padStart(2,'0')+':'+String(x%60).padStart(2,'0')+day};
+const fmtD=m=>{m=Math.round(m);return m<60?m+' דק׳':Math.floor(m/60)+' ש׳ '+(m%60?m%60+' דק׳':'')};
+const hav=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 12742*Math.asin(Math.sqrt(x))};
+const waze=l=>`https://waze.com/ul?ll=${l.lat},${l.lon}&navigate=yes`;
+const wazePark=l=>`https://waze.com/ul?q=${encodeURIComponent('חניון')}&ll=${l.lat},${l.lon}`;
+const gPark=l=>`https://www.google.com/maps/search/${encodeURIComponent('חניון')}/@${l.lat},${l.lon},16z`;
+
+// ---------- ניתוב (Valhalla) ----------
+function decode(str){let i=0,lat=0,lon=0,out=[];while(i<str.length){for(const k of [0,1]){let b,s=0,r=0;do{b=str.charCodeAt(i++)-63;r|=(b&31)<<s;s+=5}while(b>=32);const v=(r&1)?~(r>>1):(r>>1);if(k)lon+=v;else lat+=v}out.push([lat/1e6,lon/1e6])}return out}
+let last=0;const MEM={};
+async function vreq(body){
+ const key=JSON.stringify(body);
+ if(MEM[key])return MEM[key];
+ try{const c=sessionStorage.getItem('v:'+key);if(c)return MEM[key]=JSON.parse(c)}catch(e){}
+ const wait=Math.max(0,last+1100-Date.now());if(wait)await new Promise(r=>setTimeout(r,wait));last=Date.now();
+ const res=await fetch('https://valhalla1.openstreetmap.de/route?json='+encodeURIComponent(key));
+ const j=await res.json();
+ if(!j.trip)throw new Error(j.error||'שגיאת ניתוב');
+ try{sessionStorage.setItem('v:'+key,JSON.stringify(j))}catch(e){}
+ return MEM[key]=j;
+}
+function zoneHits(shape,skip){const hit=[];for(const z of ZONES){if(skip.has(z[0]))continue;for(const pt of shape)if(hav(pt[0],pt[1],z[1],z[2])<z[3]){hit.push({z,pt});break}}return hit}
+// כיול זמן: אותו מסלול בדיוק נמדד ב-OSRM (מהירויות קרובות יותר למציאות)
+let lastO=0;
+async function osrmTime(shape,km){
+ const pts=[shape[0]];let acc=0,step=Math.max(4,km/30);
+ for(let i=1;i<shape.length-1;i++){acc+=hav(shape[i-1][0],shape[i-1][1],shape[i][0],shape[i][1]);if(acc>=step){pts.push(shape[i]);acc=0}}
+ pts.push(shape.at(-1));
+ const brg=(a,b)=>{const r=Math.PI/180,y=Math.sin((b[1]-a[1])*r)*Math.cos(b[0]*r),x=Math.cos(a[0]*r)*Math.sin(b[0]*r)-Math.sin(a[0]*r)*Math.cos(b[0]*r)*Math.cos((b[1]-a[1])*r);return Math.round((Math.atan2(y,x)/r+360)%360)};
+ const bs=pts.map((p,i)=>{if(i===0||i===pts.length-1)return '';const j=shape.indexOf(p);return brg(shape[Math.max(0,j-1)],shape[Math.min(shape.length-1,j+1)])+',45'});
+ const url=`https://router.project-osrm.org/route/v1/driving/${pts.map(p=>p[1].toFixed(5)+','+p[0].toFixed(5)).join(';')}?overview=false&continue_straight=true&bearings=${bs.join(';')}`;
+ const key='o:'+url;try{const c=sessionStorage.getItem(key);if(c)return +c||null}catch(e){}
+ const wait=Math.max(0,lastO+1100-Date.now());if(wait)await new Promise(r=>setTimeout(r,wait));lastO=Date.now();
+ let v=null;try{const j=await (await fetch(url)).json();const r=j.routes&&j.routes[0];if(r&&Math.abs(r.distance/1000-km)/km<0.08)v=r.duration/60}catch(e){}
+ try{sessionStorage.setItem(key,String(v||0))}catch(e){}
+ return v;
+}
+// דרכי עפר: המנוע מניח בהן 5 קמ״ש, וזה מנפח את הזמנים. מחשבים אותן ב-20 קמ״ש ואת הכביש הסלול ב-OSRM
+const DIRT_KMH=20;
+async function retime(l){
+ l.vTime=l.time;if(l.km<1)return;
+ const dirt=l.man.filter(m=>m.km>0.2&&m.km/(m.t/60)<12);
+ l.dirtKm=dirt.reduce((a,m)=>a+m.km,0);
+ const ranges=[];let cur=null;
+ for(const m of l.man){const d=dirt.includes(m);if(d){cur=null;continue}if(!cur){cur={b:m.b,e:m.e,km:0,t:0};ranges.push(cur)}cur.e=m.e;cur.km+=m.km;cur.t+=m.t}
+ let t=l.dirtKm/DIRT_KMH*60;
+ for(const r of ranges){let v=null;if(r.km>=1)v=await osrmTime(l.shape.slice(r.b,r.e+1),r.km);t+=v??r.t}
+ l.time=t;l.cal=true;
+}
+async function getRoute(locs,mode){
+ const skip=new Set(ZONES.filter(z=>locs.some(l=>hav(l.lat,l.lon,z[1],z[2])<z[3]+0.5)).map(z=>z[0]));
+ const excl=[],avoided=new Set();let best=null,hits=[];
+ for(let it=0;it<7;it++){
+  const body={locations:locs.map(l=>({lat:+l.lat,lon:+l.lon})),costing:mode,units:'km',language:'he-IL',directions_type:'maneuvers'};
+  if(mode==='auto')body.costing_options={auto:{use_tolls:S.opt.tolls?0.5:0}};
+  if(excl.length)body.exclude_polygons=excl;
+  let j;try{j=await vreq(body)}catch(e){if(best)break;throw e}
+  const legs=j.trip.legs.map(L=>({time:L.summary.time/60,km:L.summary.length,shape:decode(L.shape),man:(L.maneuvers||[]).map(m=>({b:m.begin_shape_index,e:m.end_shape_index,km:m.length,t:m.time/60}))}));
+  best={legs,toll:!!j.trip.summary.has_toll,excl:excl.length};
+  hits=zoneHits(legs.flatMap(l=>l.shape),skip);
+  if(!hits.length||!S.opt.danger||mode!=='auto')break;
+  avoided.add(hits[0].z[0]);const [la,lo]=hits[0].pt,dy=.0018,dx=.0021;
+  excl.push([[lo-dx,la-dy],[lo+dx,la-dy],[lo+dx,la+dy],[lo-dx,la+dy],[lo-dx,la-dy]]);
+ }
+ best.danger=hits.map(h=>h.z[0]);best.avoided=[...avoided];
+ if(mode==='auto')for(const l of best.legs)await retime(l);
+ return best;
+}
+
+// ---------- חישוב לוח זמנים ----------
+async function compute(){
+ const errs=[],warns=[];
+ if(!S.trip.dest){render([{t:'err',m:'צריך לבחור יעד לטיול.'}]);return}
+ const D=drivers();if(!D.length){render([{t:'err',m:'צריך לפחות נהג/ת אחד/ת.'}]);return}
+ const [h,m]=(S.trip.arrive||'09:00').split(':').map(Number);const T=h*60+m;
+ const res={T,drv:{},self:{},riders:{}};
+ // ולידציה
+ for(const p of S.people){
+  if(!p.home){errs.push(`ל${p.name} אין כתובת בית.`);continue}
+  const J=journey(p);
+  
+  J.forEach((r,i)=>{
+   const d=P(r.d);if(!d||!d.driver){errs.push(`${p.name}: הנהג שנבחר לא קיים.`);return}
+   const rt=route(d),bi=rt.indexOf(r.at),al=J[i+1]?J[i+1].at:'DEST',ai=rt.indexOf(al);
+   if(bi<0)errs.push(`${p.name} עולה לרכב של ${d.name} ב"${refName(r.at)}" – אבל זו לא תחנה במסלול של ${d.name}. הוסיפו אותה לתחנות שלו/ה.`);
+   else if(ai<0)errs.push(`${p.name} צריך/ה לרדת מהרכב של ${d.name} ב"${refName(al)}" – אבל ${d.name} לא עובר/ת שם.`);
+   else if(ai<=bi)errs.push(`${p.name}: סדר התחנות אצל ${d.name} הפוך – "${refName(al)}" מגיעה לפני "${refName(r.at)}".`);
+   else (res.riders[d.id]=res.riders[d.id]||[]).push({p,bi,ai,i});
+  });
+ }
+ for(const d of D)if(d.end&&d.end!=='DEST'&&!d.cont)errs.push(`${d.name} מסיים/ת ב"${refName(d.end)}" – בחרו עם מי ממשיכים משם.`);
+ if(errs.length){R=null;render(errs.map(m=>({t:'err',m})));return}
+ $('#status').textContent='מחשב מסלולים אמיתיים…';document.body.classList.add('busy');
+ try{
+  for(const d of D){
+   const rt=route(d),locs=rt.map(loc);
+   $('#status').textContent='מחשב מסלול של '+d.name+'…';
+   const r=await getRoute(locs,'auto');
+   res.drv[d.id]={d,rt,locs,legs:r.legs.map(l=>({...l,t:l.time*S.opt.traffic})),toll:r.toll,danger:r.danger,excl:r.excl,avoided:r.avoided};
+   if(r.danger.length)warns.push({t:S.opt.danger?'err':'w',m:`המסלול של ${d.name} עובר ליד/בתוך ${r.danger.join(', ')} (אזור שטח A, הערכה).`+(S.opt.danger?' לא נמצאה עקיפה אוטומטית – שקלו להוסיף תחנה בדרך אחרת.':' סמנו "הימנעות מאזורים מסוכנים" כדי לעקוף.')});
+   else if(r.excl)warns.push({t:'ok',m:`המסלול של ${d.name} שונה כדי לעקוף את ${r.avoided.join(', ')} (אזור מסוכן).`});
+  }
+  // נסיעה עצמאית לנקודת המפגש
+  for(const p of S.people){if(p.driver)continue;const r0=journey(p)[0];if(!r0||r0.at==='H:'+p.id)continue;
+   const a=p.home,b=loc(r0.at),dist=hav(a.lat,a.lon,b.lat,b.lon),mode=dist<1.3?'pedestrian':'auto';
+   $('#status').textContent='מחשב הגעה של '+p.name+'…';
+   const r=await getRoute([a,b],mode);res.self[p.id]={mode,leg:{...r.legs[0],t:r.legs[0].time*(mode==='auto'?S.opt.traffic:1)},to:b};}
+ }catch(e){document.body.classList.remove('busy');$('#status').textContent='';render([{t:'err',m:'שירות הניתוב לא זמין כרגע ('+e.message+'). נסו שוב בעוד דקה.'}]);return}
+ document.body.classList.remove('busy');$('#status').textContent='';
+ // אילוצי העברה: נהג A חייב להגיע לנקודה לפני שנהג B יוצא ממנה
+ const cons=[];
+ for(const p of S.people){const J=journey(p);
+  J.forEach((r,i)=>{let A,ai;
+   if(i===0){if(!p.driver)return;A=p.id;ai=res.drv[p.id].rt.length-1}
+   else{A=J[i-1].d;ai=res.drv[A].rt.indexOf(r.at)}
+   if(A===r.d)return;cons.push({A,ai,B:r.d,bi:res.drv[r.d].rt.indexOf(r.at),p});});}
+ const dl={};D.forEach(d=>dl[d.id]=res.drv[d.id].rt.map(()=>Infinity));
+ const sched=()=>{for(const d of D){const X=res.drv[d.id],n=X.rt.length-1;X.arr=[];X.dep=[];
+  X.arr[n]=Math.min(X.rt[n]==='DEST'?T:Infinity,dl[d.id][n]);if(X.arr[n]===Infinity)X.arr[n]=T;
+  for(let i=n-1;i>=0;i--){X.dep[i]=X.arr[i+1]-X.legs[i].t;X.arr[i]=i===0?X.dep[i]:Math.min(X.dep[i]-S.opt.dwell,dl[d.id][i])}}};
+ let it=0,ch=true;
+ while(ch&&it++<40){sched();ch=false;for(const c of cons){const v=res.drv[c.B].dep[c.bi]-S.opt.buffer;if(v<dl[c.A][c.ai]-0.01){dl[c.A][c.ai]=v;ch=true}}}
+ if(it>=40)warns.push({t:'err',m:'יש מעגל של החלפות רכב (א׳ מחכה לב׳ וב׳ מחכה לא׳). בדקו את השיבוצים.'});
+ // מקומות ברכב
+ for(const d of D){const X=res.drv[d.id],rs=res.riders[d.id]||[];X.occ=X.legs.map((_,i)=>rs.filter(r=>r.bi<=i&&r.ai>i));
+  const mx=Math.max(0,...X.occ.map(o=>o.length));if(mx>(d.seats||4))warns.push({t:'err',m:`ברכב של ${d.name} יש ${mx} נוסעים בקטע מסוים, אבל רק ${d.seats} מקומות פנויים.`})}
+ // דלק
+ res.owe={};
+ for(const d of D){const X=res.drv[d.id];X.km=X.legs.reduce((a,l)=>a+l.km,0);X.cost=X.km*S.opt.fuel/S.opt.kmpl;
+  X.legs.forEach((l,i)=>{const occ=X.occ[i],c=l.km*S.opt.fuel/S.opt.kmpl/(occ.length+1);occ.forEach(r=>{const k=r.p.id+'>'+d.id;res.owe[k]=(res.owe[k]||0)+c})})}
+ R=res;render(warns);
+}
+
+
+// ================= ממשק =================
+const wide=()=>matchMedia('(min-width:700px)').matches;
+const first=s=>String(s||'?').trim().charAt(0);
+const map=L.map('map',{zoomControl:false,attributionControl:false}).setView([32,35],8);
+L.control.attribution({position:'bottomleft',prefix:false}).addTo(map);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map);
+const lay=L.layerGroup().addTo(map),parkLay=L.layerGroup().addTo(map);
+const dot=(cls,c,txt='',sz=14)=>L.divIcon({className:'',html:`<div class="mk ${cls}" style="background:${c}">${txt}</div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
+let hl=null; // מזהי נהגים להדגשה
+function fit(pts){if(!pts.length)return;const b=L.latLngBounds(pts);
+ if(wide())map.fitBounds(b,{paddingTopLeft:[40,40],paddingBottomRight:[420,40],maxZoom:14});
+ else map.fitBounds(b,{paddingTopLeft:[24,24+(parseInt(getComputedStyle(document.body).paddingTop)||0)],paddingBottomRight:[24,sheetH+24],maxZoom:14});}
+function drawMap(){
+ lay.clearLayers();const pts=[];
+ if(R)for(const id in R.drv){const X=R.drv[id],on=!hl||hl.includes(id);X.legs.forEach(l=>{if(on)L.polyline(l.shape,{color:'#fff',weight:7,opacity:.9}).addTo(lay);L.polyline(l.shape,{color:X.d.color,weight:on?4.5:3,opacity:on?1:.25}).addTo(lay);if(on)pts.push(...l.shape)})}
+ if(R)for(const id in R.self){if(hl&&!hl.includes('self:'+id))continue;const s=R.self[id];L.polyline(s.leg.shape,{color:'#6b7280',weight:4,dashArray:'5 7'}).addTo(lay);pts.push(...s.leg.shape)}
+ for(const p of S.people)if(p.home){const c=p.driver?p.color:(journey(p)[0]&&P(journey(p)[0].d)?.color)||'#9ca3af';L.marker([p.home.lat,p.home.lon],{icon:dot('',c)}).bindTooltip(p.name).addTo(lay);if(!R||!hl)pts.push([p.home.lat,p.home.lon])}
+ for(const pl of S.places)L.marker([pl.lat,pl.lon],{icon:dot('meet','','',16)}).bindTooltip(pl.name).addTo(lay);
+ if(S.trip.dest){L.marker([S.trip.dest.lat,S.trip.dest.lon],{icon:dot('dest','','★',30)}).bindTooltip(S.trip.dest.name).addTo(lay);pts.push([S.trip.dest.lat,S.trip.dest.lon])}
+ fit(pts);
+}
+
+// ---------- שיבוץ אוטומטי: מי נוסע עם מי ----------
+let planWarn=[];
+function prepare(s){s.people.forEach(p=>{if(p.driver){p.car=true;p.drive='yes'}else{p.rides=p.rides||[];p.manual=p.rides.length>1||p.rides.some(r=>r.at&&r.at.startsWith('P:'))}});return s}
+function migrate(){for(const p of S.people){if(p.car===undefined)p.car=!!p.driver;if(!p.drive)p.drive='auto';if(p.car){p.color=p.color||COLORS[S.people.indexOf(p)%COLORS.length];p.seats=p.seats||4;p.stops=p.stops||[];p.end=p.end||'DEST';p.cont=p.cont||''}}}
+// נהג "קבוע": בחר לנהוג, או שיש לו תכנון מיוחד (חונה בנקודת מפגש / נוסעים עם החלפה)
+const fixedDriver=d=>d.car&&d.home&&(d.drive==='yes'||(d.end&&d.end!=='DEST')||S.people.some(p=>!p.driver&&p.manual&&journey(p).some(r=>r.d===d.id))||S.people.some(x=>x.cont===d.id));
+let carInfo=null;
+// משבץ נוסעים לנהגים לפי "הכי פחות עיקוף", בלי לשנות את הנתונים. מחזיר עלות כוללת בק״מ
+function trial(D,pax){
+ const dest=S.trip.dest,st={},rides={},miss=[];let cost=0;
+ const cap={},load={};
+ for(const d of D){const autoSet=new Set(pax.map(p=>'H:'+p.id));st[d.id]=(d.stops||[]).filter(s=>!autoSet.has(s)&&s!=='H:'+d.id&&loc(s));
+  const used=S.people.filter(p=>!p.driver&&p.manual&&journey(p).some(r=>r.d===d.id)).length+S.people.filter(x=>x.cont===d.id).length;cap[d.id]=(d.seats||4)-used;load[d.id]=used}
+ const free=D.filter(d=>(d.end||'DEST')==='DEST');
+ const order=[...pax].sort((a,b)=>hav(b.home.lat,b.home.lon,dest.lat,dest.lon)-hav(a.home.lat,a.home.lon,dest.lat,dest.lon));
+ for(const p of order){let best=null;const pool=p.pref&&free.find(d=>d.id===p.pref)?free.filter(d=>d.id===p.pref):free.filter(d=>cap[d.id]>0);
+  for(const d of pool){const seq=['H:'+d.id,...st[d.id],d.end||'DEST'].map(r=>r==='H:'+p.id?null:loc(r)).filter(Boolean);
+   for(let i=1;i<seq.length;i++){const a=seq[i-1],b=seq[i],c=hav(a.lat,a.lon,p.home.lat,p.home.lon)+hav(p.home.lat,p.home.lon,b.lat,b.lon)-hav(a.lat,a.lon,b.lat,b.lon)+6*load[d.id];if(!best||c<best.c)best={c,d,i}}}
+  if(!best){miss.push(p);continue}
+  st[best.d.id].splice(best.i-1,0,'H:'+p.id);cap[best.d.id]--;load[best.d.id]++;rides[p.id]=best.d.id;
+ }
+ for(const d of D){const seq=['H:'+d.id,...st[d.id],d.end||'DEST'].map(loc);for(let i=1;i<seq.length;i++)cost+=hav(seq[i-1].lat,seq[i-1].lon,seq[i].lat,seq[i].lon)}
+ cost+=40*D.length+1000*miss.length;
+ return {st,rides,miss,cost};
+}
+function autoPlan(){
+ planWarn=[];carInfo=null;migrate();if(!S.trip.dest)return;
+ const owners=S.people.filter(p=>p.car&&p.home);
+ const fixed=owners.filter(fixedDriver),opt=owners.filter(p=>!fixedDriver(p)&&p.drive!=='no');
+ let D=[...fixed,...opt];
+ const paxOf=D=>S.people.filter(p=>p.home&&!D.includes(p)&&!(p.manual&&!p.car&&journey(p).length));
+ let cur=trial(D,paxOf(D));
+ // מורידים נהגים כל עוד זה מקצר את סך הנסיעה (פחות רכבים על הכביש)
+ for(;;){let best=null;
+  for(const d of D){if(fixed.includes(d))continue;const D2=D.filter(x=>x!==d),r=trial(D2,paxOf(D2));if(r.miss.length<=cur.miss.length&&r.cost<cur.cost&&(!best||r.cost<best.r.cost))best={D2,r}}
+  if(!best)break;D=best.D2;cur=best.r}
+ // החלה
+ for(const p of S.people){
+  if(D.includes(p)){p.driver=true;p.stops=cur.st[p.id];if(!p.manual)p.rides=[]}
+  else if(p.home&&!(p.manual&&journey(p).length&&!p.car)){p.driver=false;p.manual=false;p.rides=cur.rides[p.id]?[{d:cur.rides[p.id],at:'H:'+p.id}]:[]}
+ }
+ for(const p of cur.miss)planWarn.push(`אין מקום ברכבים בשביל ${p.name}. הוסיפו מישהו עם רכב, או עוד מקומות ברכב.`);
+ if(owners.length>D.length)carInfo={from:owners.length,to:D.length};
+}
+async function plan(){autoPlan();save();document.body.classList.add('busy');go('home');await compute();document.body.classList.remove('busy');render()}
+
+// ---------- ניווט בין מסכים ----------
+let V='home',VA=null,lastMsgs=[];
+function go(v,a=null){V=v;VA=a;hl=null;if(v==='person'){const p=P(a);hl=p.driver?[p.id,...journey(p).map(r=>r.d)]:[...journey(p).map(r=>r.d),'self:'+p.id]}render();$('#view').scrollTop=0;if(!wide()&&sheetState==='peek')snap('half')}
+function render(msgs){if(msgs)lastMsgs=msgs;drawMap();
+ const nav=$('#nav'),view=$('#view');
+ if(V==='home'){nav.innerHTML='';view.innerHTML=home()}
+ else if(V==='person'){nav.innerHTML=`<button class="back" data-go="home">הלו״ז</button>`;view.innerHTML=person(P(VA))}
+ else if(V==='edit'){nav.innerHTML=`<button class="back" data-go="home">ביטול</button><button class="done" data-act="plan">סדר נסיעה</button>`;view.innerHTML=edit()}
+ else if(V==='who'){nav.innerHTML=`<button class="back" data-act="whoBack">הטיול</button>`;view.innerHTML=who(P(VA))}
+}
+const dayTxt=()=>{if(!S.trip.date)return '';try{return new Date(S.trip.date+'T12:00').toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'numeric'})+' · '}catch(e){return ''}};
+const msgsHtml=()=>[...planWarn.map(m=>({m})),...lastMsgs].map(w=>`<div class="${w.t==='ok'?'tip':'warn'}">${esc(w.m)}</div>`).join('');
+function leaveOf(p){if(p.driver)return R.drv[p.id].dep[0];if(R.self[p.id])return leaveSelf(p.id);const r=journey(p)[0];if(!r)return null;const X=R.drv[r.d];return X.arr[X.rt.indexOf(r.at)]-S.opt.ready}
+function roleOf(p){
+ if(p.driver){const rs=(R?.riders[p.id]||[]).map(r=>r.p.name);return 'נוהג/ת'+(rs.length?' · אוסף/ת את '+rs.join(', '):'')}
+ const J=journey(p);if(!J.length)return 'עדיין בלי רכב';
+ return 'עם '+J.map(r=>P(r.d).name).join(', ואחר כך עם ')+(R?.self[p.id]?' · מגיע/ה לבד ל'+R.self[p.id].to.name:'');
+}
+function home(){
+ const head=`<h1 class="title">${esc(S.trip.title||'נסיעה משותפת')}</h1><p class="sub">${dayTxt()}${S.trip.dest?'מגיעים ל'+esc(S.trip.dest.name)+' ב-<span class="n">'+esc(S.trip.arrive)+'</span>':'עוד לא נבחר יעד'}</p>`;
+ if(!S.trip.dest||!S.people.length)return head+`<div class="tip">מוסיפים לאן נוסעים, מתי רוצים להגיע ומי בא. השאר מחושב לבד.</div><button class="pri" data-go="edit">בואו נתחיל</button>`;
+ if(document.body.classList.contains('busy'))return head+`<div class="spin">מחשב את הדרך של כולם…</div>`;
+ if(!R)return head+msgsHtml()+`<button class="pri" data-act="plan">סדר לי את הנסיעה</button><button class="sec" data-go="edit">עריכת הטיול</button>`;
+ const rows=S.people.map(p=>({p,t:leaveOf(p)})).sort((a,b)=>(a.t??1e9)-(b.t??1e9));
+ const dirt=Object.values(R.drv).map(x=>x.legs.at(-1)).filter(l=>l.dirtKm>1);
+ const why=carInfo?`<div class="tip">במקום ${carInfo.from} רכבים – ${carInfo.to===1?'רכב אחד':carInfo.to+' רכבים'}. מי שגר בדרך מצטרף למי שעובר לידו, וכך פחות נסיעות ופחות דלק.</div>`:'';
+ const dw=dirt.length?`<div class="warn">הדרך ליעד נגמרת בכ-${Math.round(Math.max(...dirt.map(l=>l.dirtKm)))} ק״מ של דרך עפר. בדקו שהרכבים מתאימים. חישבנו אותה ב-${DIRT_KMH} קמ״ש.</div>`:'';
+ return head+why+dw+msgsHtml()+`<div class="cap">מתי כל אחד יוצא מהבית</div><div class="grp">${rows.map(({p,t})=>{const c=p.driver?p.color:(journey(p)[0]?P(journey(p)[0].d).color:'#9ca3af');
+  return `<button class="cell chev" data-go="person" data-id="${p.id}"><span class="av" style="--c:${c}">${esc(first(p.name))}</span><span class="bd"><b style="font-weight:600">${esc(p.name)}</b><small>${esc(roleOf(p))}</small></span><span class="tm n">${t==null?'–':fmt(t)}</span></button>`}).join('')}</div>
+ <a class="pri" href="https://wa.me/?text=${encodeURIComponent(allText(rows))}" target="_blank" rel="noopener">שליחת הלו״ז לקבוצה</a>
+ <button class="sec" data-go="edit">עריכת הטיול</button>
+ <p class="foot">הזמנים מחושבים לפי המסלול האמיתי בכבישים ותוספת קטנה לעומסים. ביום הנסיעה כדאי לבדוק גם בוויז.</p>`;
+}
+function allText(rows){return `*${S.trip.title}*\nמגיעים ל${S.trip.dest.name} ב-${S.trip.arrive}\n\nמתי יוצאים מהבית:\n`+rows.map(({p,t})=>`${t==null?'–':fmt(t)}  ${p.name} – ${roleOf(p)}`).join('\n')}
+function leaveSelf(id){const p=P(id),r0=journey(p)[0],X=R.drv[r0.d],bi=X.rt.indexOf(r0.at);return X.arr[bi]-S.opt.ready-R.self[id].leg.t}
+
+// ---------- כרטיס אישי ----------
+function person(p){
+ if(!p)return '';
+ if(!R)return `<h1 class="title">${esc(p.name)}</h1><button class="pri" data-act="plan">סדר לי את הנסיעה</button>`;
+ const st=[],c0=p.driver?p.color:(journey(p)[0]?P(journey(p)[0].d).color:'#9ca3af');
+ const add=(t,x,small='',links='',c=c0)=>st.push({t,x,small,links,c});
+ let navTo=null,navTxt='';
+ const nav=l=>`<a class="lk" href="${waze(l)}" target="_blank" rel="noopener">ניווט</a>`,park=l=>`<a class="lk" href="${wazePark(l)}" target="_blank" rel="noopener">חניה</a>`;
+ if(p.driver){const X=R.drv[p.id];navTo=X.locs[1];navTxt='ניווט בוויז';
+  add(X.dep[0],'יוצאים מהבית');
+  for(let i=1;i<X.rt.length;i++){const l=X.locs[i],last=i===X.rt.length-1;
+   const on=(R.riders[p.id]||[]).filter(r=>r.bi===i).map(r=>r.p.name),off=(R.riders[p.id]||[]).filter(r=>r.ai===i&&!last).map(r=>r.p.name);
+   const w=last?0:X.dep[i]-X.arr[i]-S.opt.dwell;
+   let x=l.kind==='home'?`אוספים את ${esc(P(l.pid).name)}`:(last&&X.rt[i]==='DEST'?'מגיעים ליעד':esc(l.name));
+   let sm=l.kind==='home'?esc(l.short):(last&&X.rt[i]==='DEST'?esc(l.name):'');
+   if(l.kind!=='home'&&on.length)sm+=(sm?' · ':'')+'עולים: '+esc(on.join(', '));
+   if(off.length)sm+=(sm?' · ':'')+'יורדים: '+esc(off.join(', '));
+   if(w>0.5)sm+=(sm?' · ':'')+'מחכים '+fmtD(w);
+   if(X.legs[i-1].dirtKm>1)sm+=(sm?' · ':'')+'כולל '+Math.round(X.legs[i-1].dirtKm)+' ק״מ דרך עפר';
+   if(last&&X.rt[i]!=='DEST')sm+=(sm?' · ':'')+'משאירים את הרכב וממשיכים עם '+esc(P(p.cont).name);
+   add(X.arr[i],x,sm,(i>1||true?nav(l):'')+(l.kind!=='home'?park(l):''))}
+  if(p.end&&p.end!=='DEST')rideSteps(p,add,true);
+ }else{const J=journey(p);if(!J.length)return `<h1 class="title">${esc(p.name)}</h1><div class="warn">${esc(p.name)} עוד לא משובץ/ת לרכב.</div>`;
+  const X0=R.drv[J[0].d],bi=X0.rt.indexOf(J[0].at);
+  if(R.self[p.id]){const s=R.self[p.id];navTo=s.to;navTxt='ניווט לנקודת המפגש';
+   add(leaveSelf(p.id),'יוצאים מהבית',`${s.mode==='pedestrian'?'הולכים':'נוסעים לבד או מקפיצים'} ל${esc(s.to.name)} · ${fmtD(s.leg.t)}`);
+  }else add(X0.arr[bi]-S.opt.ready,'מחכים למטה עם התיק','');
+  rideSteps(p,add,false);
+ }
+ const lv=leaveOf(p),pick=!p.driver&&!R.self[p.id];
+ const txt=`*${S.trip.title}* – הלו״ז של ${p.name}\n`+st.map(s=>`${fmt(s.t)}  ${s.x.replace(/<[^>]+>/g,'')}${s.small?' ('+s.small.replace(/<[^>]+>/g,'')+')':''}`).join('\n');
+ return `<div class="hero"><div class="k">${esc(p.name)}, ${pick?'להיות מוכנים ב-':'יוצאים מהבית ב-'}</div><div class="big n">${fmt(lv)}</div><div class="who">${esc(roleOf(p))}</div></div>
+ ${navTo?`<a class="pri" href="${waze(navTo)}" target="_blank" rel="noopener">${navTxt}</a>`:''}
+ <div class="cap">הדרך</div>
+ <ul class="tline">${st.map(s=>`<li style="--c:${s.c}"><span class="t n">${fmt(s.t)}</span><span class="pin"></span><span class="x">${s.x}${s.small?`<small>${s.small}</small>`:''}${s.links?`<div>${s.links}</div>`:''}</span></li>`).join('')}</ul>
+ <a class="sec" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">שליחה בוואטסאפ ל${esc(p.name)}</a>
+ ${p.driver?`<a class="sec" href="${gmaps(R.drv[p.id])}" target="_blank" rel="noopener">כל המסלול בגוגל מפות</a>`:''}`;
+}
+function rideSteps(p,add,isDrv){const J=journey(p);
+ J.forEach((r,i)=>{const X=R.drv[r.d],bi=X.rt.indexOf(r.at),al=J[i+1]?J[i+1].at:'DEST',ai=X.rt.indexOf(al),l=X.locs[bi];
+  if(isDrv||i>0)add(X.dep[bi],`עוברים לרכב של ${esc(X.d.name)}`,esc(l.name),'',X.d.color);
+  else add(X.arr[bi],`${esc(X.d.name)} ${l.kind==='home'&&l.pid===p.id?'מגיע/ה לאסוף אותך':'אוסף/ת אותך'}`,l.kind==='home'&&l.pid===p.id?'':esc(l.name),'',X.d.color);
+  const L2=X.locs[ai];if(al==='DEST')add(X.arr[ai],'מגיעים ליעד',esc(L2.name),`<a class="lk" href="${wazePark(L2)}" target="_blank" rel="noopener">חניה</a>`,X.d.color);
+  else add(X.arr[ai],`יורדים ב${esc(L2.name)}`,'','',X.d.color);
+ });}
+function gmaps(X){const o=X.locs[0],d=X.locs.at(-1),w=X.locs.slice(1,-1).map(l=>l.lat+','+l.lon).join('|');return `https://www.google.com/maps/dir/?api=1&origin=${o.lat},${o.lon}&destination=${d.lat},${d.lon}${w?'&waypoints='+encodeURIComponent(w):''}&travelmode=driving`}
+
+// ---------- עריכת הטיול ----------
+function edit(){const t=S.trip;
+ return `<h1 class="title">הטיול</h1>
+ <div class="cap">לאן ומתי</div><div class="grp">
+  <button class="cell chev" data-act="pickDest"><span class="bd">לאן נוסעים</span><span class="val">${t.dest?esc(t.dest.name):'בחירה'}</span></button>
+  <label class="cell"><span class="bd">באיזה יום</span><input type="date" data-k="trip.date" value="${esc(t.date)}"></label>
+  <label class="cell"><span class="bd">מגיעים בשעה</span><input type="time" data-k="trip.arrive" value="${esc(t.arrive)}"></label>
+ </div>
+ <div class="cap">מי בא</div><div class="grp">
+  ${S.people.map(p=>`<button class="cell chev" data-act="who" data-id="${p.id}"><span class="av" style="--c:${p.car?p.color:'#c7c7cc'}">${esc(first(p.name))}</span><span class="bd">${esc(p.name||'בלי שם')}<small>${p.home?esc(p.home.name):'חסר מאיפה יוצאים'}${p.car?' · יש רכב, '+p.seats+' מקומות':''}</small></span></button>`).join('')}
+  <button class="cell add" data-act="addP">+ הוספת אדם</button>
+ </div>
+ <div class="cap">בדרך</div><div class="grp">
+  <label class="cell sw-row"><span class="bd">כבישי אגרה<small>כביש 6 ומנהרות הכרמל</small></span><input type="checkbox" class="sw" data-k="opt.tolls" ${S.opt.tolls?'checked':''}></label>
+  <label class="cell sw-row"><span class="bd">לעקוף אזורים מסוכנים</span><input type="checkbox" class="sw" data-k="opt.danger" ${S.opt.danger?'checked':''}></label>
+ </div>
+ <button class="pri" data-act="plan">סדר לי את הנסיעה</button>
+ <div class="cap">עוד</div><div class="grp">
+  <label class="cell chev"><span class="bd">שם הטיול</span><input class="txt" style="text-align:left;flex:0 1 55%" data-k="trip.title" value="${esc(t.title)}"></label>
+  <button class="cell chev" data-act="examples"><span class="bd">לראות דוגמה</span></button>
+  <button class="cell danger" data-act="reset">טיול חדש</button>
+ </div>`;}
+let EXI=0;const EXK=['north','south','samaria'];
+function who(p){if(!p)return '';const D=S.people.filter(d=>d.car&&d.id!==p.id&&(d.end||'DEST')==='DEST');
+ return `<div class="grp" style="margin-top:6px">
+  <label class="cell"><span class="av" style="--c:${p.car?p.color:'#c7c7cc'}">${esc(first(p.name))}</span><input class="txt" id="pname" data-k="p.${p.id}.name" value="${esc(p.name)}" placeholder="שם" autocomplete="off" enterkeyhint="done"></label>
+  <button class="cell chev" data-act="pickHome" data-id="${p.id}"><span class="bd">יוצא/ת מ</span><span class="val">${p.home?esc(p.home.name):'בחירה'}</span></button>
+ </div>
+ <div class="grp" style="margin-top:16px">
+  <label class="cell sw-row"><span class="bd">יש רכב</span><input type="checkbox" class="sw" data-k="p.${p.id}.car" ${p.car?'checked':''}></label>
+  ${p.car?`<div class="cell"><span class="bd">מקומות פנויים לנוסעים</span><span class="step"><button data-act="seat" data-d="-1" aria-label="פחות">−</button><span class="n">${p.seats}</span><button data-act="seat" data-d="1" aria-label="יותר">+</button></span></div>`:''}
+ </div>
+ ${p.car?`<div class="cap">מי נוהג</div><div class="grp"><div class="chips">${[['auto','מה שהכי משתלם'],['yes','נוהג/ת בכל מקרה'],['no','מעדיף/ה לא לנהוג']].map(([v,t])=>`<button data-act="drive" data-v="${v}" aria-pressed="${(p.drive||'auto')===v}">${t}</button>`).join('')}</div></div><p class="foot">האפליקציה בוחרת מי נוהג כך שיהיו כמה שפחות רכבים בדרך.</p>`:''}
+ ${!p.car||p.drive==='no'?(p.manual?`<div class="cap">נוסע/ת עם</div><div class="tip">${esc(roleOf(p))}. זה תכנון מיוחד עם החלפת רכב.</div><button class="sec" data-act="unmanual">שיבוץ אוטומטי במקום</button>`:
+  `<div class="cap">נוסע/ת עם</div><div class="grp"><div class="chips"><button data-act="pref" data-v="" aria-pressed="${!p.pref}">מי שהכי נוח</button>${D.map(d=>`<button data-act="pref" data-v="${d.id}" aria-pressed="${p.pref===d.id}">${esc(d.name)}</button>`).join('')}</div></div>`):''}
+ <div class="grp" style="margin-top:24px"><button class="cell danger" data-act="delP">הסרה מהטיול</button></div>`;}
+
+// ---------- אירועים ----------
+function setK(k,v){const a=k.split('.');
+ if(a[0]==='trip')S.trip[a[1]]=v;else if(a[0]==='opt')S.opt[a[1]]=v;
+ else if(a[0]==='p'&&a[2]==='car'){const p=P(a[1]);p.car=v;p.drive='auto';if(v)Object.assign(p,{color:p.color||COLORS[S.people.filter(x=>x.car).length%COLORS.length],seats:p.seats||4,stops:p.stops||[],end:'DEST',cont:''});else{p.driver=false;p.end='DEST';p.cont='';S.people.forEach(x=>{if(x.pref===p.id)x.pref='';if(x.cont===p.id){x.cont='';x.end='DEST'}if(!x.driver&&x.manual&&journey(x).some(r=>r.d===p.id))x.manual=false})}}
+ else if(a[0]==='p'){const p=P(a[1]);p[a[2]]=v;if(a[2]==='driver'){if(v)Object.assign(p,{color:p.color||COLORS[drivers().length%COLORS.length],seats:p.seats||4,stops:p.stops||[],end:'DEST',cont:''});else{p.rides=[];p.manual=false;S.people.forEach(x=>{if(x.pref===p.id)x.pref='';if(!x.driver&&x.manual&&journey(x).some(r=>r.d===p.id)){x.manual=false}})}}}
+}
+const dirty=()=>{R=null;lastMsgs=[];planWarn=[];save()};
+$('#view').addEventListener('change',e=>{const el=e.target;if(!el.dataset.k)return;setK(el.dataset.k,el.type==='checkbox'?el.checked:el.value);dirty();if(el.type!=='text'||el.id!=='pname')render()});
+$('#view').addEventListener('input',e=>{const el=e.target;if(el.dataset.k&&el.type!=='checkbox'&&el.classList.contains('txt')){setK(el.dataset.k,el.value);save()}});
+document.addEventListener('click',e=>{
+ const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go,g.dataset.id);return}
+ const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,p=VA&&P(VA);
+ if(a==='plan'){if(!S.trip.dest){hint('חסר לאן נוסעים');return}const miss=S.people.find(x=>!x.home);if(miss){hint(`חסר מאיפה ${miss.name||'מישהו'} יוצא/ת`);go('who',miss.id);return}migrate();if(!S.people.some(x=>x.car)){hint('צריך לפחות מישהו אחד עם רכב');return}plan()}
+ else if(a==='pickDest')pick(l=>{S.trip.dest=l;dirty();render()},'לאן נוסעים?');
+ else if(a==='who')go('who',b.dataset.id);
+ else if(a==='whoBack'){if(p&&!p.name.trim()&&!p.home)delP(p.id);go('edit')}
+ else if(a==='addP'){const n={id:uid(),name:'',driver:false,home:null,rides:[],manual:false,pref:''};S.people.push(n);dirty();go('who',n.id);setTimeout(()=>$('#pname')?.focus(),50)}
+ else if(a==='pickHome')pick(l=>{P(b.dataset.id).home=l;dirty();render()},'מאיפה יוצאים?');
+ else if(a==='seat'){p.seats=Math.max(1,Math.min(8,(p.seats||4)+ +b.dataset.d));dirty();render()}
+ else if(a==='pref'){p.pref=b.dataset.v;dirty();render()}
+ else if(a==='drive'){p.drive=b.dataset.v;dirty();render()}
+ else if(a==='unmanual'){p.manual=false;p.rides=[];dirty();render()}
+ else if(a==='delP'){delP(p.id);go('edit')}
+ else if(a==='examples'){const k=EXK[EXI++%EXK.length];S=prepare(EX[k]());parkLay.clearLayers();plan()}
+ else if(a==='reset'){S=EX.empty();S.trip.title='הטיול שלנו';dirty();go('edit')}
+});
+function delP(id){S.people=S.people.filter(x=>x.id!==id);S.people.forEach(x=>{if(x.stops)x.stops=x.stops.filter(s=>s!=='H:'+id);if(x.rides)x.rides=x.rides.filter(r=>r.d!==id);if(x.cont===id){x.cont='';x.end='DEST'}if(x.pref===id)x.pref=''});dirty()}
+
+// ---------- הודעה קצרה ----------
+let hintT;function hint(t,ms=3500){const h=$('#hint');h.textContent=t;h.classList.add('on');clearTimeout(hintT);if(ms)hintT=setTimeout(()=>h.classList.remove('on'),ms)}
+
+// ---------- חיפוש מקום ----------
+let pickCb=null,qT;
+function pick(cb,ph){pickCb=cb;$('#q').placeholder=ph||'עיר, רחוב או מקום';$('#q').value='';$('#res').innerHTML=`<div class="grp"><button class="cell add" data-mapPick="1">בחירה על המפה</button></div>`;$('#find').classList.add('on');setTimeout(()=>$('#q').focus(),60)}
+function closeFind(){$('#find').classList.remove('on')}
+$('#qx').onclick=()=>{pickCb=null;closeFind()};
+async function search(){const q=$('#q').value.trim();if(q.length<2)return;$('#res').innerHTML='<div class="spin">מחפש…</div>';
+ try{const j=await (await fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=il&accept-language=he&limit=8&q='+encodeURIComponent(q))).json();
+  $('#res').innerHTML=j.length?`<div class="grp">${j.map((r,i)=>`<button class="cell" data-i="${i}"><span class="bd">${esc(r.name||r.display_name.split(',')[0])}<small>${esc(r.display_name.split(',').slice(1,3).join(','))}</small></span></button>`).join('')}</div>`:'<div class="tip">לא נמצא. נסו לכתוב אחרת, או לבחור על המפה.</div><div class="grp"><button class="cell add" data-mapPick="1">בחירה על המפה</button></div>';
+  $('#res').onclick=e=>{const c=e.target.closest('[data-i]');if(c){const r=j[+c.dataset.i],cb=pickCb;pickCb=null;closeFind();cb({name:r.name||r.display_name.split(',')[0],lat:+(+r.lat).toFixed(5),lon:+(+r.lon).toFixed(5)})}else if(e.target.closest('[data-mapPick]'))mapPick()};
+ }catch(x){$('#res').innerHTML='<div class="warn">החיפוש לא זמין כרגע. נסו שוב.</div>'}}
+$('#res').addEventListener('click',e=>{if(e.target.closest('[data-mapPick]')&&!$('#res').onclick)mapPick()});
+function mapPick(){closeFind();hint('הקישו על המקום במפה',0);if(!wide())snap('peek')}
+$('#q').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(search,600)});
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){clearTimeout(qT);search()}});
+map.on('click',async e=>{if(!pickCb)return;const cb=pickCb;pickCb=null;$('#hint').classList.remove('on');let name='נקודה במפה';
+ try{const j=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&accept-language=he&zoom=16&lat=${e.latlng.lat}&lon=${e.latlng.lng}`)).json();if(j.name||j.address)name=j.name||[j.address.road,j.address.city||j.address.town||j.address.village].filter(Boolean).join(', ')||name}catch(x){}
+ cb({name,lat:+e.latlng.lat.toFixed(5),lon:+e.latlng.lng.toFixed(5)});if(!wide())snap('half')});
+
+// ---------- חלונית נגררת ----------
+let sheetH=0,sheetState='half';
+const H=()=>({peek:150,half:Math.round(innerHeight*.56),full:innerHeight-Math.max(24,(window.visualViewport?.offsetTop||0))-44});
+function setH(h){sheetH=h;document.documentElement.style.setProperty('--sheet-h',h+'px')}
+function snap(s){if(wide()){setH(0);return}sheetState=s;setH(H()[s])}
+let drag=null;const sheet=$('#sheet');
+const sd=e=>{if(wide()||e.target.closest('button,a,input'))return;drag={y:e.clientY,h:sheetH,m:false};sheet.classList.add('drag');try{e.currentTarget.setPointerCapture(e.pointerId)}catch(x){}};
+const sm=e=>{if(!drag)return;const dy=e.clientY-drag.y;if(Math.abs(dy)>5)drag.m=true;const h=H();setH(Math.max(h.peek-30,Math.min(h.full,drag.h-dy)))};
+const su=()=>{if(!drag)return;sheet.classList.remove('drag');const h=H();if(!drag.m)snap(sheetState==='peek'?'half':sheetState==='half'?'full':'half');else{const v=sheetH-drag.h;snap(v>60?(sheetState==='peek'?'half':'full'):v<-60?(sheetState==='full'?'half':'peek'):sheetState)}drag=null};
+for(const el of [$('.grab'),$('#nav')]){el.addEventListener('pointerdown',sd);el.addEventListener('pointermove',sm);el.addEventListener('pointerup',su);el.addEventListener('pointercancel',su)}
+let rzT;addEventListener('resize',()=>{snap(sheetState);clearTimeout(rzT);rzT=setTimeout(()=>{map.invalidateSize();drawMap()},250)});
+
+// ---------- התחלה ----------
+const _render=render;
+window.__S=()=>({S,R,V});
+if(!localStorage.getItem('shayara2'))S=prepare(EX.north());
+const _save=save;save=()=>{try{localStorage.setItem('shayara2','1')}catch(e){}_save()};
+snap('half');
+if(S.trip.dest&&S.people.length)plan();else render();
+}
+</script>
+</body>
+</html>
