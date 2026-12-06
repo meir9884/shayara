@@ -181,7 +181,7 @@
     const hits = [];
     for (const p of idx) {
       let sc = 0;
-      for (const k of p.keys) sc = Math.max(sc, k === q || strip(k) === q ? 4 : k.startsWith(q) || strip(k).startsWith(q) ? 3 : k.includes(" " + q) ? 2 : k.includes(q) ? 1 : 0);
+      for (const k of p.keys) sc = Math.max(sc, k === q || strip(k) === q ? 4 : k.startsWith(q) || strip(k).startsWith(q) ? 3 : k.includes(" " + q) ? 2 : k.includes(q) ? 1 : 0, HF.smart ? HF.smart(k, q) : 0);
       if (sc) hits.push([sc + p.rank, p]);
     }
     const seen = new Set();

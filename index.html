@@ -370,7 +370,7 @@ body.routing .hint { bottom: calc(var(--rp-h, 0px) + 8px); }
   <button type="button" data-t="rec"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="3.6" fill="#dc2626"/></svg>הקלטת מסלול</button>
   <button type="button" data-t="trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6.5 17v2M17.5 17v2M4 13l1.6-4.6A2 2 0 0 1 7.5 7h9a2 2 0 0 1 1.9 1.4L20 13v4H4z"/></svg>נסיעה משותפת</button>
   <button type="button" data-t="govmap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg>המפה הממשלתית (GovMap) כאן</button>
-  <div class="ver">שותפים ונהנים · גרסה 1</div>
+  <div class="ver">שותפים ונהנים · גרסה 2</div>
 </div>
 
 <div class="layers glass" id="layers" role="dialog" aria-label="שכבות">
@@ -429,7 +429,7 @@ body.routing .hint { bottom: calc(var(--rp-h, 0px) + 8px); }
     <div class="status" id="off-status"></div>
     <button class="more" id="off-del" hidden>מחיקת אזורים שמורים</button>
   </section>
-  <div class="ver">שותפים ונהנים · גרסה 1</div>
+  <div class="ver">שותפים ונהנים · גרסה 2</div>
 </div>
 
 <aside class="card glass" id="card" aria-live="polite">
@@ -1559,6 +1559,48 @@ function renderForecast(days, meta, imsLoc, ims, up) {
 // ================= search (Hebrew + English) =================
 let index = null;
 const norm = s => (s || "").toLowerCase().replace(/[֑-ׇ]/g, "").replace(/[״"׳'`-]/g, "").replace(/\s+/g, " ").trim();
+// ---- smart match: "חניון משמר" finds "חניון לילה נחל משמר" ----
+const GENERIC = new Set("נחל ואדי עין עינות מעיין הר חניון לילה חניוני מצפה מצפור שמורת שמורה גן לאומי פארק תל חורבת חרבת גב בור מעלה נקודת מפגש תחנת דלק wadi nahal ein mount mt".split(" "));
+const fin = s => s.replace(/ך/g, "כ").replace(/ם/g, "מ").replace(/ן/g, "נ").replace(/ף/g, "פ").replace(/ץ/g, "צ");
+const skel = s => s.replace(/[יו]/g, "");
+function near(a, b) {   // one letter added, missing or wrong
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, e = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++e > 1) return false;
+    if (a.length > b.length) i++; else if (a.length < b.length) j++; else { i++; j++; }
+  }
+  return e + (a.length - i) + (b.length - j) <= 1;
+}
+function wordScore(w, t) {
+  if (w === t) return 1;
+  if (w.startsWith(t)) return .9;
+  const pre = /^[הבלמושכ]/;
+  if (w.length > 3 && pre.test(w) && w.slice(1).startsWith(t)) return .85;
+  if (t.length > 3 && pre.test(t) && w.startsWith(t.slice(1))) return .85;
+  if (skel(t).length >= 2 && skel(w) === skel(t)) return .8;
+  if (t.length >= 4 && near(w, t)) return .6;
+  if (t.length >= 3 && w.includes(t)) return .5;
+  return 0;
+}
+// 0 = no match; otherwise 1.2–2.95 (a whole-phrase match, scored by the caller, can still be higher)
+function smart(key, q) {
+  const kw = fin(key).split(" "), qt = fin(q).split(" ").filter(Boolean);
+  if (!qt.length) return 0;
+  const used = new Set();
+  let sum = 0, real = 0, skipped = 0, order = 0, lastAt = -1;
+  for (const t of qt) {
+    let best = 0, at = -1;
+    kw.forEach((w, i) => { if (used.has(i)) return; const s = wordScore(w, t); if (s > best) { best = s; at = i; } });
+    if (!best) { if (GENERIC.has(t)) { skipped++; continue; } return 0; }   // "נחל" typed but not in the name: still fine
+    used.add(at); sum += best; if (!GENERIC.has(kw[at])) real++;
+    if (at > lastAt) order++; lastAt = at;
+  }
+  if (!used.size || (skipped && !real)) return 0;
+  const quality = sum / used.size, cover = used.size / kw.length;
+  return 1.2 + quality * (1 + .45 * cover + .2 * order / used.size) - .15 * skipped + (real ? .1 : 0);
+}
 async function buildIndex() {
   if (index) return index;
   const out = [];
@@ -1582,7 +1624,7 @@ async function search(q) {
   hits = [];
   for (const o of idx) {
     let score = 0;
-    for (const k of o.keys) score = Math.max(score, k === n ? 4 : k.startsWith(n) || strip(k).startsWith(n) ? 3 : k.includes(" " + n) ? 2 : k.includes(n) ? 1 : 0);
+    for (const k of o.keys) score = Math.max(score, k === n ? 4 : k.startsWith(n) || strip(k).startsWith(n) ? 3 : k.includes(" " + n) ? 2 : k.includes(n) ? 1 : 0, smart(k, n));
     // streams and basins first, then trails, then points of interest and parking; towns and streets come last (below)
     if (score) hits.push([score + ({ basin: 0.9, stream: 0.85, trail: 0.6, poi: 0.4, meet: 0.3, park: o.f.properties.k === "h" ? 0.25 : 0.2 })[o.t], o]);
   }
@@ -2105,7 +2147,7 @@ function tilesFor(b, z0, z1) {
 }
 // everything besides map tiles that the page needs with no network: data, scripts, fonts for labels, icons
 function offlineExtras() {
-  const urls = ["./", "index.html", "planner.js?v=1", "manifest.webmanifest", "icon.png", "data/meet.js", "data/parking.js",
+  const urls = ["./", "index.html", "planner.js?v=2", "manifest.webmanifest", "icon.png", "data/meet.js", "data/parking.js",
     ...["streams", "pois", "trails", "zones"].map(n => `https://meir9884.github.io/hiking-map/data/${n}.js`)];
   for (const sc of document.querySelectorAll("script[src], link[rel=stylesheet][href]")) urls.push(sc.src || sc.href);
   const st = map.getStyle(), gl = st?.glyphs;
@@ -2181,11 +2223,11 @@ map.on("move", () => { if (!matchMedia("(hover: hover)").matches) showCoords(map
 map.on("load", () => { showCoords(map.getCenter()); document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"); });
 
 // small API for the trip planner (planner.js)
-window.HF = { sheetDrag, safeInset, syncQuick, fitPad, map, store, getJSON, $, mobile, hebDate, snapMap, datePill, loadData, buildIndex, parseCoords, SYS_HE, fitTo, closeCard, toggleLayers, alertHint, wazeUrl, gmapsUrl, norm, emptyFC,
+window.HF = { sheetDrag, safeInset, syncQuick, fitPad, map, store, getJSON, $, mobile, hebDate, snapMap, datePill, loadData, buildIndex, parseCoords, SYS_HE, fitTo, closeCard, toggleLayers, alertHint, wazeUrl, gmapsUrl, norm, smart, emptyFC,
   hint(msg, ms = 3000) { const h = $("hint"); h.classList.remove("err"); h.textContent = msg; h.classList.add("show"); if (ms) setTimeout(hideHint, ms); },
   hideHint };
 }
 </script>
-<script src="planner.js?v=1"></script>
+<script src="planner.js?v=2"></script>
 </body>
 </html>
