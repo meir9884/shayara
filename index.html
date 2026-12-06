@@ -241,15 +241,27 @@ async function osrmTime(shape,km){
  try{sessionStorage.setItem(key,String(v||0))}catch(e){}
  return v;
 }
+// דרכי עפר: המנוע מניח בהן 5 קמ״ש, וזה מנפח את הזמנים. מחשבים אותן ב-20 קמ״ש ואת הכביש הסלול ב-OSRM
+const DIRT_KMH=20;
+async function retime(l){
+ l.vTime=l.time;if(l.km<1)return;
+ const dirt=l.man.filter(m=>m.km>0.2&&m.km/(m.t/60)<12);
+ l.dirtKm=dirt.reduce((a,m)=>a+m.km,0);
+ const ranges=[];let cur=null;
+ for(const m of l.man){const d=dirt.includes(m);if(d){cur=null;continue}if(!cur){cur={b:m.b,e:m.e,km:0,t:0};ranges.push(cur)}cur.e=m.e;cur.km+=m.km;cur.t+=m.t}
+ let t=l.dirtKm/DIRT_KMH*60;
+ for(const r of ranges){let v=null;if(r.km>=1)v=await osrmTime(l.shape.slice(r.b,r.e+1),r.km);t+=v??r.t}
+ l.time=t;l.cal=true;
+}
 async function getRoute(locs,mode){
  const skip=new Set(ZONES.filter(z=>locs.some(l=>hav(l.lat,l.lon,z[1],z[2])<z[3]+0.5)).map(z=>z[0]));
  const excl=[],avoided=new Set();let best=null,hits=[];
  for(let it=0;it<7;it++){
-  const body={locations:locs.map(l=>({lat:+l.lat,lon:+l.lon})),costing:mode,units:'km',language:'he-IL',directions_type:'none'};
+  const body={locations:locs.map(l=>({lat:+l.lat,lon:+l.lon})),costing:mode,units:'km',language:'he-IL',directions_type:'maneuvers'};
   if(mode==='auto')body.costing_options={auto:{use_tolls:S.opt.tolls?0.5:0}};
   if(excl.length)body.exclude_polygons=excl;
   let j;try{j=await vreq(body)}catch(e){if(best)break;throw e}
-  const legs=j.trip.legs.map(L=>({time:L.summary.time/60,km:L.summary.length,shape:decode(L.shape)}));
+  const legs=j.trip.legs.map(L=>({time:L.summary.time/60,km:L.summary.length,shape:decode(L.shape),man:(L.maneuvers||[]).map(m=>({b:m.begin_shape_index,e:m.end_shape_index,km:m.length,t:m.time/60}))}));
   best={legs,toll:!!j.trip.summary.has_toll,excl:excl.length};
   hits=zoneHits(legs.flatMap(l=>l.shape),skip);
   if(!hits.length||!S.opt.danger||mode!=='auto')break;
@@ -257,7 +269,7 @@ async function getRoute(locs,mode){
   excl.push([[lo-dx,la-dy],[lo+dx,la-dy],[lo+dx,la+dy],[lo-dx,la+dy],[lo-dx,la-dy]]);
  }
  best.danger=hits.map(h=>h.z[0]);best.avoided=[...avoided];
- if(mode==='auto')for(const l of best.legs){if(l.km<1){continue}const o=await osrmTime(l.shape,l.km);l.vTime=l.time;if(o){l.time=o;l.cal=true}}
+ if(mode==='auto')for(const l of best.legs)await retime(l);
  return best;
 }
 
@@ -272,7 +284,7 @@ async function compute(){
  for(const p of S.people){
   if(!p.home){errs.push(`ל${p.name} אין כתובת בית.`);continue}
   const J=journey(p);
-  if(!p.driver&&!J.length)errs.push(`${p.name} לא משויך/ת לאף רכב.`);
+  
   J.forEach((r,i)=>{
    const d=P(r.d);if(!d||!d.driver){errs.push(`${p.name}: הנהג שנבחר לא קיים.`);return}
    const rt=route(d),bi=rt.indexOf(r.at),al=J[i+1]?J[i+1].at:'DEST',ai=rt.indexOf(al);
@@ -350,22 +362,47 @@ function drawMap(){
 
 // ---------- שיבוץ אוטומטי: מי נוסע עם מי ----------
 let planWarn=[];
-function prepare(s){s.people.forEach(p=>{if(!p.driver){p.rides=p.rides||[];p.manual=p.rides.length>1||p.rides.some(r=>r.at&&r.at.startsWith('P:'))}});return s}
-function autoPlan(){
- planWarn=[];const D=drivers().filter(d=>d.home&&(d.end||'DEST')==='DEST');
- const auto=S.people.filter(p=>!p.driver&&!p.manual&&p.home);
- const autoRefs=new Set(auto.map(p=>'H:'+p.id));
- for(const d of drivers())d.stops=(d.stops||[]).filter(s=>!autoRefs.has(s)&&loc(s));
- const cap={},load={};for(const d of D){let used=S.people.filter(p=>!p.driver&&p.manual&&journey(p).some(r=>r.d===d.id)).length+drivers().filter(x=>x.cont===d.id).length;cap[d.id]=(d.seats||4)-used;load[d.id]=used}
- const dest=S.trip.dest;if(!dest)return;
- auto.sort((a,b)=>hav(b.home.lat,b.home.lon,dest.lat,dest.lon)-hav(a.home.lat,a.home.lon,dest.lat,dest.lon));
- for(const p of auto){
-  let best=null;const pool=p.pref&&D.find(d=>d.id===p.pref)?D.filter(d=>d.id===p.pref):D.filter(d=>cap[d.id]>0);
-  for(const d of pool){const seq=route(d).map(loc);
+function prepare(s){s.people.forEach(p=>{if(p.driver){p.car=true;p.drive='yes'}else{p.rides=p.rides||[];p.manual=p.rides.length>1||p.rides.some(r=>r.at&&r.at.startsWith('P:'))}});return s}
+function migrate(){for(const p of S.people){if(p.car===undefined)p.car=!!p.driver;if(!p.drive)p.drive='auto';if(p.car){p.color=p.color||COLORS[S.people.indexOf(p)%COLORS.length];p.seats=p.seats||4;p.stops=p.stops||[];p.end=p.end||'DEST';p.cont=p.cont||''}}}
+// נהג "קבוע": בחר לנהוג, או שיש לו תכנון מיוחד (חונה בנקודת מפגש / נוסעים עם החלפה)
+const fixedDriver=d=>d.car&&d.home&&(d.drive==='yes'||(d.end&&d.end!=='DEST')||S.people.some(p=>!p.driver&&p.manual&&journey(p).some(r=>r.d===d.id))||S.people.some(x=>x.cont===d.id));
+let carInfo=null;
+// משבץ נוסעים לנהגים לפי "הכי פחות עיקוף", בלי לשנות את הנתונים. מחזיר עלות כוללת בק״מ
+function trial(D,pax){
+ const dest=S.trip.dest,st={},rides={},miss=[];let cost=0;
+ const cap={},load={};
+ for(const d of D){const autoSet=new Set(pax.map(p=>'H:'+p.id));st[d.id]=(d.stops||[]).filter(s=>!autoSet.has(s)&&s!=='H:'+d.id&&loc(s));
+  const used=S.people.filter(p=>!p.driver&&p.manual&&journey(p).some(r=>r.d===d.id)).length+S.people.filter(x=>x.cont===d.id).length;cap[d.id]=(d.seats||4)-used;load[d.id]=used}
+ const free=D.filter(d=>(d.end||'DEST')==='DEST');
+ const order=[...pax].sort((a,b)=>hav(b.home.lat,b.home.lon,dest.lat,dest.lon)-hav(a.home.lat,a.home.lon,dest.lat,dest.lon));
+ for(const p of order){let best=null;const pool=p.pref&&free.find(d=>d.id===p.pref)?free.filter(d=>d.id===p.pref):free.filter(d=>cap[d.id]>0);
+  for(const d of pool){const seq=['H:'+d.id,...st[d.id],d.end||'DEST'].map(r=>r==='H:'+p.id?null:loc(r)).filter(Boolean);
    for(let i=1;i<seq.length;i++){const a=seq[i-1],b=seq[i],c=hav(a.lat,a.lon,p.home.lat,p.home.lon)+hav(p.home.lat,p.home.lon,b.lat,b.lon)-hav(a.lat,a.lon,b.lat,b.lon)+6*load[d.id];if(!best||c<best.c)best={c,d,i}}}
-  if(!best){p.rides=[];planWarn.push(`אין מקום ברכבים בשביל ${p.name}. הוסיפו נהג או עוד מקום ברכב.`);continue}
-  best.d.stops.splice(best.i-1,0,'H:'+p.id);cap[best.d.id]--;load[best.d.id]++;p.rides=[{d:best.d.id,at:'H:'+p.id}];
+  if(!best){miss.push(p);continue}
+  st[best.d.id].splice(best.i-1,0,'H:'+p.id);cap[best.d.id]--;load[best.d.id]++;rides[p.id]=best.d.id;
  }
+ for(const d of D){const seq=['H:'+d.id,...st[d.id],d.end||'DEST'].map(loc);for(let i=1;i<seq.length;i++)cost+=hav(seq[i-1].lat,seq[i-1].lon,seq[i].lat,seq[i].lon)}
+ cost+=40*D.length+1000*miss.length;
+ return {st,rides,miss,cost};
+}
+function autoPlan(){
+ planWarn=[];carInfo=null;migrate();if(!S.trip.dest)return;
+ const owners=S.people.filter(p=>p.car&&p.home);
+ const fixed=owners.filter(fixedDriver),opt=owners.filter(p=>!fixedDriver(p)&&p.drive!=='no');
+ let D=[...fixed,...opt];
+ const paxOf=D=>S.people.filter(p=>p.home&&!D.includes(p)&&!(p.manual&&!p.car&&journey(p).length));
+ let cur=trial(D,paxOf(D));
+ // מורידים נהגים כל עוד זה מקצר את סך הנסיעה (פחות רכבים על הכביש)
+ for(;;){let best=null;
+  for(const d of D){if(fixed.includes(d))continue;const D2=D.filter(x=>x!==d),r=trial(D2,paxOf(D2));if(r.miss.length<=cur.miss.length&&r.cost<cur.cost&&(!best||r.cost<best.r.cost))best={D2,r}}
+  if(!best)break;D=best.D2;cur=best.r}
+ // החלה
+ for(const p of S.people){
+  if(D.includes(p)){p.driver=true;p.stops=cur.st[p.id];if(!p.manual)p.rides=[]}
+  else if(p.home&&!(p.manual&&journey(p).length&&!p.car)){p.driver=false;p.manual=false;p.rides=cur.rides[p.id]?[{d:cur.rides[p.id],at:'H:'+p.id}]:[]}
+ }
+ for(const p of cur.miss)planWarn.push(`אין מקום ברכבים בשביל ${p.name}. הוסיפו מישהו עם רכב, או עוד מקומות ברכב.`);
+ if(owners.length>D.length)carInfo={from:owners.length,to:D.length};
 }
 async function plan(){autoPlan();save();document.body.classList.add('busy');go('home');await compute();document.body.classList.remove('busy');render()}
 
@@ -393,7 +430,10 @@ function home(){
  if(document.body.classList.contains('busy'))return head+`<div class="spin">מחשב את הדרך של כולם…</div>`;
  if(!R)return head+msgsHtml()+`<button class="pri" data-act="plan">סדר לי את הנסיעה</button><button class="sec" data-go="edit">עריכת הטיול</button>`;
  const rows=S.people.map(p=>({p,t:leaveOf(p)})).sort((a,b)=>(a.t??1e9)-(b.t??1e9));
- return head+msgsHtml()+`<div class="cap">מתי כל אחד יוצא מהבית</div><div class="grp">${rows.map(({p,t})=>{const c=p.driver?p.color:(journey(p)[0]?P(journey(p)[0].d).color:'#9ca3af');
+ const dirt=Object.values(R.drv).map(x=>x.legs.at(-1)).filter(l=>l.dirtKm>1);
+ const why=carInfo?`<div class="tip">במקום ${carInfo.from} רכבים – ${carInfo.to===1?'רכב אחד':carInfo.to+' רכבים'}. מי שגר בדרך מצטרף למי שעובר לידו, וכך פחות נסיעות ופחות דלק.</div>`:'';
+ const dw=dirt.length?`<div class="warn">הדרך ליעד נגמרת בכ-${Math.round(Math.max(...dirt.map(l=>l.dirtKm)))} ק״מ של דרך עפר. בדקו שהרכבים מתאימים. חישבנו אותה ב-${DIRT_KMH} קמ״ש.</div>`:'';
+ return head+why+dw+msgsHtml()+`<div class="cap">מתי כל אחד יוצא מהבית</div><div class="grp">${rows.map(({p,t})=>{const c=p.driver?p.color:(journey(p)[0]?P(journey(p)[0].d).color:'#9ca3af');
   return `<button class="cell chev" data-go="person" data-id="${p.id}"><span class="av" style="--c:${c}">${esc(first(p.name))}</span><span class="bd"><b style="font-weight:600">${esc(p.name)}</b><small>${esc(roleOf(p))}</small></span><span class="tm n">${t==null?'–':fmt(t)}</span></button>`}).join('')}</div>
  <a class="pri" href="https://wa.me/?text=${encodeURIComponent(allText(rows))}" target="_blank" rel="noopener">שליחת הלו״ז לקבוצה</a>
  <button class="sec" data-go="edit">עריכת הטיול</button>
@@ -420,6 +460,7 @@ function person(p){
    if(l.kind!=='home'&&on.length)sm+=(sm?' · ':'')+'עולים: '+esc(on.join(', '));
    if(off.length)sm+=(sm?' · ':'')+'יורדים: '+esc(off.join(', '));
    if(w>0.5)sm+=(sm?' · ':'')+'מחכים '+fmtD(w);
+   if(X.legs[i-1].dirtKm>1)sm+=(sm?' · ':'')+'כולל '+Math.round(X.legs[i-1].dirtKm)+' ק״מ דרך עפר';
    if(last&&X.rt[i]!=='DEST')sm+=(sm?' · ':'')+'משאירים את הרכב וממשיכים עם '+esc(P(p.cont).name);
    add(X.arr[i],x,sm,(i>1||true?nav(l):'')+(l.kind!=='home'?park(l):''))}
   if(p.end&&p.end!=='DEST')rideSteps(p,add,true);
@@ -457,7 +498,7 @@ function edit(){const t=S.trip;
   <label class="cell"><span class="bd">מגיעים בשעה</span><input type="time" data-k="trip.arrive" value="${esc(t.arrive)}"></label>
  </div>
  <div class="cap">מי בא</div><div class="grp">
-  ${S.people.map(p=>`<button class="cell chev" data-act="who" data-id="${p.id}"><span class="av" style="--c:${p.driver?p.color:'#c7c7cc'}">${esc(first(p.name))}</span><span class="bd">${esc(p.name||'בלי שם')}<small>${p.home?esc(p.home.name):'חסר מאיפה יוצאים'}${p.driver?' · נוהג/ת, '+p.seats+' מקומות':''}</small></span></button>`).join('')}
+  ${S.people.map(p=>`<button class="cell chev" data-act="who" data-id="${p.id}"><span class="av" style="--c:${p.car?p.color:'#c7c7cc'}">${esc(first(p.name))}</span><span class="bd">${esc(p.name||'בלי שם')}<small>${p.home?esc(p.home.name):'חסר מאיפה יוצאים'}${p.car?' · יש רכב, '+p.seats+' מקומות':''}</small></span></button>`).join('')}
   <button class="cell add" data-act="addP">+ הוספת אדם</button>
  </div>
  <div class="cap">בדרך</div><div class="grp">
@@ -471,22 +512,24 @@ function edit(){const t=S.trip;
   <button class="cell danger" data-act="reset">טיול חדש</button>
  </div>`;}
 let EXI=0;const EXK=['north','south','samaria'];
-function who(p){if(!p)return '';const D=drivers().filter(d=>d.id!==p.id&&(d.end||'DEST')==='DEST');
+function who(p){if(!p)return '';const D=S.people.filter(d=>d.car&&d.id!==p.id&&(d.end||'DEST')==='DEST');
  return `<div class="grp" style="margin-top:6px">
-  <label class="cell"><span class="av" style="--c:${p.driver?p.color:'#c7c7cc'}">${esc(first(p.name))}</span><input class="txt" id="pname" data-k="p.${p.id}.name" value="${esc(p.name)}" placeholder="שם" autocomplete="off" enterkeyhint="done"></label>
+  <label class="cell"><span class="av" style="--c:${p.car?p.color:'#c7c7cc'}">${esc(first(p.name))}</span><input class="txt" id="pname" data-k="p.${p.id}.name" value="${esc(p.name)}" placeholder="שם" autocomplete="off" enterkeyhint="done"></label>
   <button class="cell chev" data-act="pickHome" data-id="${p.id}"><span class="bd">יוצא/ת מ</span><span class="val">${p.home?esc(p.home.name):'בחירה'}</span></button>
  </div>
  <div class="grp" style="margin-top:16px">
-  <label class="cell sw-row"><span class="bd">יש רכב ונוהג/ת</span><input type="checkbox" class="sw" data-k="p.${p.id}.driver" ${p.driver?'checked':''}></label>
-  ${p.driver?`<div class="cell"><span class="bd">מקומות פנויים לנוסעים</span><span class="step"><button data-act="seat" data-d="-1" aria-label="פחות">−</button><span class="n">${p.seats}</span><button data-act="seat" data-d="1" aria-label="יותר">+</button></span></div>`:''}
+  <label class="cell sw-row"><span class="bd">יש רכב</span><input type="checkbox" class="sw" data-k="p.${p.id}.car" ${p.car?'checked':''}></label>
+  ${p.car?`<div class="cell"><span class="bd">מקומות פנויים לנוסעים</span><span class="step"><button data-act="seat" data-d="-1" aria-label="פחות">−</button><span class="n">${p.seats}</span><button data-act="seat" data-d="1" aria-label="יותר">+</button></span></div>`:''}
  </div>
- ${!p.driver?(p.manual?`<div class="cap">נוסע/ת עם</div><div class="tip">${esc(roleOf(p))}. זה תכנון מיוחד עם החלפת רכב.</div><button class="sec" data-act="unmanual">שיבוץ אוטומטי במקום</button>`:
+ ${p.car?`<div class="cap">מי נוהג</div><div class="grp"><div class="chips">${[['auto','מה שהכי משתלם'],['yes','נוהג/ת בכל מקרה'],['no','מעדיף/ה לא לנהוג']].map(([v,t])=>`<button data-act="drive" data-v="${v}" aria-pressed="${(p.drive||'auto')===v}">${t}</button>`).join('')}</div></div><p class="foot">האפליקציה בוחרת מי נוהג כך שיהיו כמה שפחות רכבים בדרך.</p>`:''}
+ ${!p.car||p.drive==='no'?(p.manual?`<div class="cap">נוסע/ת עם</div><div class="tip">${esc(roleOf(p))}. זה תכנון מיוחד עם החלפת רכב.</div><button class="sec" data-act="unmanual">שיבוץ אוטומטי במקום</button>`:
   `<div class="cap">נוסע/ת עם</div><div class="grp"><div class="chips"><button data-act="pref" data-v="" aria-pressed="${!p.pref}">מי שהכי נוח</button>${D.map(d=>`<button data-act="pref" data-v="${d.id}" aria-pressed="${p.pref===d.id}">${esc(d.name)}</button>`).join('')}</div></div>`):''}
  <div class="grp" style="margin-top:24px"><button class="cell danger" data-act="delP">הסרה מהטיול</button></div>`;}
 
 // ---------- אירועים ----------
 function setK(k,v){const a=k.split('.');
  if(a[0]==='trip')S.trip[a[1]]=v;else if(a[0]==='opt')S.opt[a[1]]=v;
+ else if(a[0]==='p'&&a[2]==='car'){const p=P(a[1]);p.car=v;p.drive='auto';if(v)Object.assign(p,{color:p.color||COLORS[S.people.filter(x=>x.car).length%COLORS.length],seats:p.seats||4,stops:p.stops||[],end:'DEST',cont:''});else{p.driver=false;p.end='DEST';p.cont='';S.people.forEach(x=>{if(x.pref===p.id)x.pref='';if(x.cont===p.id){x.cont='';x.end='DEST'}if(!x.driver&&x.manual&&journey(x).some(r=>r.d===p.id))x.manual=false})}}
  else if(a[0]==='p'){const p=P(a[1]);p[a[2]]=v;if(a[2]==='driver'){if(v)Object.assign(p,{color:p.color||COLORS[drivers().length%COLORS.length],seats:p.seats||4,stops:p.stops||[],end:'DEST',cont:''});else{p.rides=[];p.manual=false;S.people.forEach(x=>{if(x.pref===p.id)x.pref='';if(!x.driver&&x.manual&&journey(x).some(r=>r.d===p.id)){x.manual=false}})}}}
 }
 const dirty=()=>{R=null;lastMsgs=[];planWarn=[];save()};
@@ -495,7 +538,7 @@ $('#view').addEventListener('input',e=>{const el=e.target;if(el.dataset.k&&el.ty
 document.addEventListener('click',e=>{
  const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go,g.dataset.id);return}
  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,p=VA&&P(VA);
- if(a==='plan'){if(!S.trip.dest){hint('חסר לאן נוסעים');return}const miss=S.people.find(x=>!x.home);if(miss){hint(`חסר מאיפה ${miss.name||'מישהו'} יוצא/ת`);go('who',miss.id);return}if(!drivers().length){hint('צריך לפחות מישהו אחד עם רכב');return}plan()}
+ if(a==='plan'){if(!S.trip.dest){hint('חסר לאן נוסעים');return}const miss=S.people.find(x=>!x.home);if(miss){hint(`חסר מאיפה ${miss.name||'מישהו'} יוצא/ת`);go('who',miss.id);return}migrate();if(!S.people.some(x=>x.car)){hint('צריך לפחות מישהו אחד עם רכב');return}plan()}
  else if(a==='pickDest')pick(l=>{S.trip.dest=l;dirty();render()},'לאן נוסעים?');
  else if(a==='who')go('who',b.dataset.id);
  else if(a==='whoBack'){if(p&&!p.name.trim()&&!p.home)delP(p.id);go('edit')}
@@ -503,6 +546,7 @@ document.addEventListener('click',e=>{
  else if(a==='pickHome')pick(l=>{P(b.dataset.id).home=l;dirty();render()},'מאיפה יוצאים?');
  else if(a==='seat'){p.seats=Math.max(1,Math.min(8,(p.seats||4)+ +b.dataset.d));dirty();render()}
  else if(a==='pref'){p.pref=b.dataset.v;dirty();render()}
+ else if(a==='drive'){p.drive=b.dataset.v;dirty();render()}
  else if(a==='unmanual'){p.manual=false;p.rides=[];dirty();render()}
  else if(a==='delP'){delP(p.id);go('edit')}
  else if(a==='examples'){const k=EXK[EXI++%EXK.length];S=prepare(EX[k]());parkLay.clearLayers();plan()}
