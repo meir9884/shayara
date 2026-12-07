@@ -1,0 +1,132 @@
+/* Apple-inspired look, after the "apple" DESIGN.md analysis in VoltAgent/awesome-design-md (MIT).
+   One accent (Action Blue), near-black ink, parchment surfaces, pills for actions, 8 / 11 / 18 radii,
+   weights 400 / 600 only, no shadows on cards and buttons, press = scale(.95).
+   Every selector starts with "html" so it wins over the page's own rules and the planner's injected ones. */
+html {
+  --ink: #1d1d1f; --muted: #6e6e73; --faint: #86868b; --line: rgba(0, 0, 0, .1);
+  --water: #0066cc; --water-soft: rgba(0, 102, 204, .08);
+  --blue: #0066cc; --blue-focus: #0071e3; --parchment: #f5f5f7; --pearl: #fafafc; --hair: #e0e0e0; --tile: #272729; --chip: #e8e8ed;
+  --surface: rgba(255, 255, 255, .8);
+  --shadow: 0 8px 30px rgba(0, 0, 0, .12);
+  --r-sm: 8px; --r-md: 11px; --r-lg: 18px;
+}
+html, html body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Hebrew", "Heebo", system-ui, sans-serif; color: var(--ink); letter-spacing: -.01em; }
+html button, html input, html select { letter-spacing: inherit; }
+html .glass { background: var(--surface); -webkit-backdrop-filter: saturate(1.8) blur(20px); backdrop-filter: saturate(1.8) blur(20px); border: .5px solid rgba(0, 0, 0, .12); box-shadow: var(--shadow); }
+html :focus-visible { outline: 2px solid var(--blue-focus); outline-offset: 2px; }
+html button { transition: transform .12s ease-out, background-color .15s, color .15s; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+html button:active { transform: scale(.95); }
+html .tp .grab:active, html .grab:active, html .results button:active, html .pick li button:active, html .list button:active, html .trips li button.o:active { transform: none; }
+
+/* ---------- top bar ---------- */
+html .search input { height: 44px; border-radius: 999px; font-size: 17px; padding: 0 44px 0 18px; }
+html .search input::placeholder { color: var(--faint); }
+html .search input:focus { border-color: var(--blue-focus); box-shadow: 0 0 0 4px rgba(0, 113, 227, .16), var(--shadow); }
+html .search svg { color: var(--faint); }
+html .results { border-radius: var(--r-lg); padding: 6px; top: 52px; }
+html .results button { padding: 11px 12px; border-radius: var(--r-md); min-height: 44px; align-items: center; }
+html .results .rn { font-size: 17px; }
+html .results .rt { font-size: 12px; color: var(--faint); }
+html .results button:hover, html .results button.active { background: var(--parchment); }
+html .icon-btn[aria-expanded="true"], html #trip-btn[aria-expanded=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+/* ---------- layers panel + place card ---------- */
+html .layers, html .card, html .tp { border-radius: var(--r-lg); }
+html .layers h3, html .tp h4 { font-size: 12px; font-weight: 600; color: var(--faint); letter-spacing: 0; }
+html .seg { background: rgba(118, 118, 128, .12); border-radius: 9px; padding: 2px; }
+html .seg button { border-radius: 7px; font-size: 13px; font-weight: 400; color: var(--ink); min-height: 30px; }
+html .seg button[aria-pressed="true"] { font-weight: 600; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+html .row { font-size: 15px; min-height: 40px; padding: 4px 0; }
+html .sw { width: 51px; height: 31px; background: #e9e9ea; transition: background .2s; }
+html .sw::after { width: 27px; height: 27px; box-shadow: 0 2px 5px rgba(0, 0, 0, .2); transition: transform .2s; }
+html .sw:checked { background: #34c759; }
+html .sw:checked::after { transform: translateX(-20px); }
+html .btn { border: 0; background: var(--parchment); border-radius: var(--r-md); min-height: 40px; font-size: 14px; font-weight: 400; color: var(--blue); }
+html .kind { color: var(--faint); font-weight: 600; }
+html .card h2 { font-size: 24px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; }
+html .meta { font-size: 14px; color: var(--muted); }
+html .close { width: 30px; height: 30px; background: var(--chip); color: var(--muted); }
+html .chip { border: 0; background: var(--parchment); color: var(--blue); padding: 8px 14px; font-size: 14px; font-weight: 400; min-height: 36px; }
+html .chip.go { background: var(--blue); color: #fff; }
+html .chip.waze { background: var(--parchment); color: var(--blue); }
+html .chip:active { background: var(--chip); }
+html .znote { border-radius: var(--r-md); }
+html .list button:hover, html .list button[aria-pressed="true"] { background: var(--parchment); }
+html .more { color: var(--blue); font-weight: 400; }
+html .grab::after, html .tp .grab::after { width: 36px; height: 5px; margin-left: -18px; background: rgba(60, 60, 67, .3); }
+html .hint { border-radius: 999px; }
+html .ver { color: var(--faint); font-size: 12px; }
+
+/* ---------- shared-ride window ---------- */
+html .tp { background: rgba(245, 245, 247, .92); }
+html .tp-h { padding: 16px 20px 8px; }
+html .tp-h input, html .tp-h > span, html .tp-h > b { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+html .tp-b { padding: 0 16px 20px; font-size: 15px; line-height: 1.47; }
+html .tp h4 { margin: 20px 4px 8px; }
+html .tp input[type=date], html .tp input[type=time], html .tp select, html .tp .tin,
+html .pl, html .pick .row1 input, html .person .top1 input { border: 0; background: #fff; border-radius: var(--r-md); min-height: 44px; height: 44px; font-size: 17px; padding-inline: 14px; }
+html .pl { height: auto; padding: 4px 6px 4px 14px; }
+html .pl .pn { font-size: 17px; }
+html .pl .plb { color: var(--blue); font-size: 15px; font-weight: 400; }
+html .tp select { font-size: 15px; }
+html .tp input:focus, html .tp select:focus { outline: 2px solid var(--blue-focus); outline-offset: 0; }
+html .pl button, html .tp .lnk { background: var(--chip); color: var(--ink); border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 400; min-height: 34px; }
+html .pick { border: 0; border-radius: var(--r-lg); background: #fff; padding: 10px; }
+html .pick .row1 input { background: var(--parchment); border-radius: 999px; }
+html .pick .row1 .lnk { background: var(--blue); color: #fff; }
+html .pick li button { padding: 11px 10px; border-radius: var(--r-md); font-size: 16px; min-height: 44px; align-items: center; }
+html .pick li button:hover { background: var(--parchment); }
+html .pick li small { font-size: 12px; color: var(--faint); }
+html .pick .acts .lnk { background: none; color: var(--blue); padding: 8px 10px; }
+html .person { border: 0; border-radius: var(--r-lg); background: #fff; padding: 12px; margin-bottom: 10px; }
+html .person .top1 input { background: var(--parchment); font-weight: 600; }
+html .person .pl, html .person select { background: var(--parchment); }
+html .person .opts { font-size: 15px; gap: 12px; }
+html .person .opts select { height: 36px; min-height: 36px; border-radius: var(--r-sm); }
+html .person .del { color: var(--faint); width: 36px; height: 36px; }
+html .chk { width: 22px; height: 22px; accent-color: var(--blue); }
+html .tp .primary { height: 50px; border-radius: 999px; background: var(--blue); font-size: 17px; font-weight: 400; margin-top: 20px; }
+html .tp .primary:disabled { opacity: .4; }
+html .tp .ghost { height: 44px; border: 0; border-radius: 999px; background: none; color: var(--blue); font-size: 17px; font-weight: 400; }
+
+/* result */
+html .me { border-radius: var(--r-lg); background: var(--tile); padding: 20px; margin: 4px 0 14px; }
+html .me .big { font-size: 44px; font-weight: 600; letter-spacing: -.02em; line-height: 1.07; }
+html .me .sub { font-size: 15px; opacity: 1; color: #d2d2d7; line-height: 1.47; margin-top: 6px; }
+html .me .acts { gap: 8px; margin-top: 14px; }
+html .me .acts a, html .me .acts button { background: rgba(255, 255, 255, .14); color: #fff; padding: 9px 16px; font-size: 14px; font-weight: 400; }
+html .me .acts .waze { background: var(--blue-focus); color: #fff; }
+html .car { border: 0; border-radius: var(--r-lg); background: #fff; padding: 14px 16px; margin-bottom: 10px; box-shadow: inset -4px 0 0 var(--c); }
+html .car h5 { font-size: 17px; font-weight: 600; letter-spacing: -.02em; margin-bottom: 8px; }
+html .car h5 small { font-weight: 400; font-size: 14px; color: var(--muted); }
+html .stop { font-size: 15px; padding: 7px 0; grid-template-columns: 3.4em minmax(0, 1fr) auto; }
+html .stop + .stop { border-top: .5px solid var(--hair); }
+html .stop b { font-size: 17px; font-weight: 600; }
+html .stop .w { font-size: 13px; color: var(--muted); }
+html .stop a { font-size: 14px; color: var(--blue); }
+html .warn { background: #fff; color: var(--ink); border-radius: var(--r-lg); padding: 12px 14px; font-size: 14px; box-shadow: inset -4px 0 0 #ff9f0a; }
+html .tip { background: #fff; color: var(--ink); border-radius: var(--r-lg); padding: 12px 14px; font-size: 14px; }
+html .tip button { background: var(--blue); color: #fff; }
+html .share { gap: 10px; margin-top: 14px; }
+html .share button { height: 46px; border: 0; border-radius: 999px; background: #fff; color: var(--blue); font-size: 15px; font-weight: 400; }
+html .share .wa { background: var(--blue); color: #fff; }
+html .note { font-size: 12px; color: var(--faint); line-height: 1.4; margin-top: 14px; }
+html .who button { border: 0; background: #fff; color: var(--ink); padding: 9px 16px; font-size: 14px; min-height: 36px; }
+html .who button[aria-pressed=true] { background: var(--ink); color: #fff; }
+html .trips { background: #fff; border-radius: var(--r-lg); padding: 0 6px; }
+html .trips li button.o { border: 0; background: none; border-radius: 0; padding: 12px 10px; font-size: 17px; min-height: 44px; }
+html .trips li small { font-size: 13px; color: var(--muted); }
+html .trips li + li { margin-top: 0; border-top: .5px solid var(--hair); }
+html .trips li button:not(.o) { flex: none; width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--chip); color: var(--muted); font-size: 15px; line-height: 1; padding: 0; margin-inline-end: 6px; }
+html .tp a { color: var(--blue); }
+
+/* map controls */
+html .maplibregl-ctrl-group { border-radius: var(--r-md); box-shadow: 0 2px 12px rgba(0, 0, 0, .12); overflow: hidden; }
+html .maplibregl-ctrl-group button { width: 40px; height: 40px; }
+html .maplibregl-ctrl-group button:active { transform: none; background: var(--parchment); }
+
+@media (max-width: 640px) {
+  html .tp { border-radius: 14px 14px 0 0; transition: height .4s cubic-bezier(.32, .72, 0, 1); }
+  html .card { border-radius: 14px 14px 0 0; }
+}
+@media (prefers-reduced-motion: reduce) { html button, html .tp, html .sw, html .sw::after { transition: none; } html button:active { transform: none; } }
