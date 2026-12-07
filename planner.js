@@ -869,7 +869,7 @@
   const ORDER = ["peek", "half", "full"];
   const sheet = s => { panel.dataset.sheet = s; };
   HF.sheetDrag(panel, { prop: "height", get: () => panel.dataset.sheet || "full", set: sheet, scroller: () => panel.querySelector(".tp-b"), dismiss: () => sheet("peek"),
-    stops: () => ({ peek: 96 + HF.safeInset().bottom, half: innerHeight * .46, full: innerHeight - 70 - HF.safeInset().top }) });
+    stops: () => ({ peek: 96 + HF.safeInset().bottom, half: innerHeight * .46, full: innerHeight - 114 - HF.safeInset().top }) });
   const btn = $("trip-btn");
   btn.setAttribute("aria-expanded", "false");
   btn.addEventListener("click", () => panel.classList.contains("open") ? close() : open());
@@ -910,8 +910,7 @@
       h("ul", { class: "trips", style: "list-style:none;margin:0;padding:0" }, ...all.map(t => h("li", {},
         h("button", { class: "o", type: "button", onclick: () => { plan = t; view = t.dest ? "result" : "edit"; render(); if (view === "result") run(); } },
           t.title || t.dest?.name || "טיול ללא שם", h("small", {}, `${dayTxt(t.date)} · ${t.time} · ${t.people.length} משתתפים`)),
-        h("button", { class: "del", type: "button", "aria-label": "מחיקה", onclick: () => { store.set("hf_trips", all.filter(x => x.id !== t.id)); render(); } }, "×")))),
-      h("a", { href: "classic.html", style: "display:block;margin-top:16px;font-size:12px;color:var(--muted)" }, "לתצוגה הקודמת של האתר"));
+        h("button", { class: "del", type: "button", "aria-label": "מחיקה", onclick: () => { store.set("hf_trips", all.filter(x => x.id !== t.id)); render(); } }, "×")))));
     panel.append(body);
   }
 

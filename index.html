@@ -321,9 +321,10 @@ body.routing .hint { bottom: calc(var(--rp-h, 0px) + 8px); }
 .ctl-rec, .ctl-route, .more-maps, #gpx-in, #gpx-clear, .fl-row, #wx-open { display: none !important; }
 .maplibregl-ctrl-group:has(> .ctl-rec), .maplibregl-ctrl-group:has(> .ctl-route) { display: none !important; }
 </style>
-<link rel="stylesheet" href="apple.css?v=5">
+<link rel="stylesheet" href="apple.css?v=6">
 </head>
 <body>
+<nav class="gnav" id="gnav" aria-label="ניווט ראשי"><div class="gnav-in"><button type="button" id="gn-home" class="gn-brand" aria-label="דף הבית"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6.5 17v2M17.5 17v2M4 13l1.6-4.6A2 2 0 0 1 7.5 7h9a2 2 0 0 1 1.9 1.4L20 13v4H4z"/></svg></button><button type="button" id="gn-new">תכנון נסיעה</button><button type="button" id="gn-map">המפה</button><button type="button" id="gn-trips">הטיולים שלי</button></div></nav>
 <div id="map"></div>
 <div id="govmap" hidden>
   <div class="gm-bar">
@@ -371,7 +372,7 @@ body.routing .hint { bottom: calc(var(--rp-h, 0px) + 8px); }
   <button type="button" data-t="rec"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="3.6" fill="#dc2626"/></svg>הקלטת מסלול</button>
   <button type="button" data-t="trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6.5 17v2M17.5 17v2M4 13l1.6-4.6A2 2 0 0 1 7.5 7h9a2 2 0 0 1 1.9 1.4L20 13v4H4z"/></svg>נסיעה משותפת</button>
   <button type="button" data-t="govmap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg>המפה הממשלתית (GovMap) כאן</button>
-  <div class="ver">שותפים ונהנים · גרסה 5</div>
+  <div class="ver">שותפים ונהנים · גרסה 6</div>
 </div>
 
 <div class="layers glass" id="layers" role="dialog" aria-label="שכבות">
@@ -430,7 +431,7 @@ body.routing .hint { bottom: calc(var(--rp-h, 0px) + 8px); }
     <div class="status" id="off-status"></div>
     <button class="more" id="off-del" hidden>מחיקת אזורים שמורים</button>
   </section>
-  <div class="ver">שותפים ונהנים · גרסה 5</div>
+  <div class="ver">שותפים ונהנים · גרסה 6</div>
 </div>
 
 <aside class="card glass" id="card" aria-live="polite">
@@ -1026,7 +1027,7 @@ function sheetDrag(panel, o) {
 (() => {
   const c = $("card");
   sheetDrag(c, { prop: "maxHeight", get: () => c.dataset.sheet || "half", set: setSheet, scroller: () => c, dismiss: () => closeCard(),
-    stops: () => ({ half: innerHeight * .48, full: innerHeight - 64 - safeInset().top }) });
+    stops: () => ({ half: innerHeight * .48, full: innerHeight - 108 - safeInset().top }) });
   $("c-grab").addEventListener("click", () => setSheet(c.dataset.sheet === "full" ? "half" : "full"));
   // desktop wheel / trackpad on the half sheet: open it fully
   c.addEventListener("wheel", e => { if (mobile.matches && c.dataset.sheet === "half" && e.deltaY > 0) setSheet("full"); }, { passive: true });
@@ -2148,7 +2149,7 @@ function tilesFor(b, z0, z1) {
 }
 // everything besides map tiles that the page needs with no network: data, scripts, fonts for labels, icons
 function offlineExtras() {
-  const urls = ["./", "index.html", "planner.js?v=5", "manifest.webmanifest", "icon.png", "data/meet.js", "data/parking.js",
+  const urls = ["./", "index.html", "planner.js?v=6", "manifest.webmanifest", "icon.png", "data/meet.js", "data/parking.js",
     ...["streams", "pois", "trails", "zones"].map(n => `https://meir9884.github.io/hiking-map/data/${n}.js`)];
   for (const sc of document.querySelectorAll("script[src], link[rel=stylesheet][href]")) urls.push(sc.src || sc.href);
   const st = map.getStyle(), gl = st?.glyphs;
@@ -2229,7 +2230,7 @@ window.HF = { sheetDrag, safeInset, syncQuick, fitPad, map, store, getJSON, $, m
   hideHint };
 }
 </script>
-<script src="planner.js?v=5"></script>
-<script src="home.js?v=5"></script>
+<script src="planner.js?v=6"></script>
+<script src="home.js?v=6"></script>
 </body>
 </html>

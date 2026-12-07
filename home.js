@@ -41,13 +41,7 @@
   function build() {
     const ver = document.querySelector(".ver")?.textContent || "שותפים ונהנים";
     const saved = trips();
-    const brand = h("button", { class: "ah-brand", type: "button", "aria-label": "שותפים ונהנים", onclick: () => home.scrollTo({ top: 0, behavior: "smooth" }) });
-    brand.innerHTML = car;
     home = h("div", { id: "home", class: "ah", role: "dialog", "aria-label": "שותפים ונהנים" },
-      h("nav", { class: "ah-nav" }, h("div", { class: "ah-nav-in" }, brand,
-        h("button", { type: "button", onclick: toNew }, "תכנון נסיעה"),
-        h("button", { type: "button", onclick: toMap }, "המפה"),
-        saved.length ? h("button", { type: "button", onclick: toList }, "הטיולים שלי") : null)),
       h("section", { class: "ah-tile ah-light ah-hero" },
         h("h1", {}, "שותפים ונהנים"),
         h("p", { class: "ah-lead" }, "נוסעים יחד. מגיעים בזמן."),
@@ -80,7 +74,7 @@
         h("p", {}, "זמני הנסיעה מחושבים לפי מפת הכבישים של OpenStreetMap, בלי מצב התנועה בזמן אמת. כדאי לבדוק ב-Waze בבוקר היציאה."),
         h("p", {}, "דרכי עפר מחושבות לפי 20 קמ״ש. בדקו שהרכבים מתאימים."),
         h("hr"),
-        h("p", {}, ver, " · ", h("a", { href: "classic.html" }, "התצוגה הקודמת"))));
+        h("p", {}, ver)));
     document.body.append(home);
   }
   function show() {
@@ -88,13 +82,10 @@
     home.classList.add("open"); document.documentElement.classList.add("at-home"); home.scrollTop = 0;
   }
 
-  // a round button beside the search brings the opening page back
-  const top = document.querySelector(".top");
-  if (top) {
-    const b = h("button", { class: "icon-btn glass", id: "home-btn", type: "button", title: "דף הבית", "aria-label": "דף הבית", onclick: show });
-    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg>';
-    top.append(b);
-  }
+  // the black bar on top belongs to the whole site: opening page, map and planner
+  const on = (id, fn) => document.getElementById(id)?.addEventListener("click", fn);
+  on("gn-home", () => home?.classList.contains("open") ? home.scrollTo({ top: 0, behavior: "smooth" }) : show());
+  on("gn-new", toNew); on("gn-map", toMap); on("gn-trips", toList);
   if (!new URLSearchParams(location.search).has("trip")) show();   // a shared plan opens straight on the plan
   window.SNHome = { show, hide };
 })();
