@@ -1,7 +1,7 @@
 // Offline support: app shell + data are cached as they are used; map tiles are cached cache-first
 // (the page's "save area" button fills the same tile cache ahead of a trip).
-const SHELL = "sn-shell-v4", TILES = "sn-tiles", DATA = "sn-data";   // DATA and TILES survive app updates
-const PRECACHE = ["./", "index.html", "planner.js?v=4", "apple.css?v=4", "home.js?v=4", "data/meet.js", "data/parking.js", "manifest.webmanifest", "icon.png"];
+const SHELL = "sn-shell-v5", TILES = "sn-tiles", DATA = "sn-data";   // DATA and TILES survive app updates
+const PRECACHE = ["./", "index.html", "planner.js?v=5", "apple.css?v=5", "home.js?v=5", "data/meet.js", "data/parking.js", "manifest.webmanifest", "icon.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(PRECACHE)).then(() => self.skipWaiting()));

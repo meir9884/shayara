@@ -360,7 +360,7 @@
       const p = r.parts[i]; if (!p.man.length) continue;
       let t = 0, cur = null; const ranges = [];
       for (const m of p.man) {
-        if (slow(m)) { r.dirt += m.km; t += m.km / DIRT_KMH * 3600; cur = null; continue; }
+        if (slow(m)) { r.dirt += m.km; (r.dirtAt ||= []).push({ leg: i, at: +p.man.slice(0, p.man.indexOf(m)).reduce((a, x) => a + x.km, 0).toFixed(1), km: +m.km.toFixed(1), of: +p.man.reduce((a, x) => a + x.km, 0).toFixed(1) }); t += m.km / DIRT_KMH * 3600; cur = null; continue; }
         if (!cur) ranges.push(cur = { b: m.b, e: m.e, km: 0, t: 0 });
         cur.e = m.e; cur.km += m.km; cur.t += m.t;
       }
@@ -391,10 +391,16 @@
   // replace the estimated times with the exact routes, then recompute every time backwards from the arrival
   async function refine(r) {
     const k = 1 + plan.margin / 100, notes = new Set(), tolls = [];
-    let dirtKm = 0;
+    let dirtKm = 0, midKm = 0;
+    const tail = v => {   // dirt that runs up to the end of the route = the way in to a place off the road
+      const last = (v.dirtAt || []).filter(x => x.leg === v.parts.length - 1).sort((a, b) => b.at - a.at);
+      let km = 0, cur = last[0]?.of ?? 0;
+      for (const x of last) { if (x.at + x.km < cur - 0.7) break; km += x.km; cur = x.at; }
+      return km;
+    };
     if (r.onward) {
       const o = await safeRoute([plan.meet, plan.dest]);
-      if (o) { r.onward.drive = o.legs[0] * k; r.onward.geom = o.geom; dirtKm = Math.max(dirtKm, o.dirt || 0); o.danger?.forEach(x => notes.add(x)); if (o.toll) tolls.push("הדרך מהמפגש"); }
+      if (o) { r.onward.drive = o.legs[0] * k; r.onward.geom = o.geom; { const tk = tail(o); dirtKm = Math.max(dirtKm, tk); midKm = Math.max(midKm, (o.dirt || 0) - tk); } o.danger?.forEach(x => notes.add(x)); if (o.toll) tolls.push("הדרך מהמפגש"); }
       r.tTarget = new Date(+r.arrive - r.onward.drive * 1000 - MEET_MIN * 60e3);
       r.onward.leave = new Date(+r.tTarget + MEET_MIN * 60e3);
     }
@@ -403,7 +409,7 @@
       const v = await safeRoute([c.d.from, ...c.seq.map(x => x.at), c.direct || !plan.meet ? plan.dest : plan.meet]);
       c.end = c.direct || !plan.meet ? r.arrive : r.tTarget;
       if (!v) { continue; }
-      ok++; c.geom = v.geom; dirtKm = Math.max(dirtKm, v.dirt || 0); v.danger?.forEach(x => notes.add(x)); if (v.toll) tolls.push(`הרכב של ${nm(c.d)}`);
+      ok++; c.geom = v.geom; { const tk = !c.direct && plan.meet ? 0 : tail(v); dirtKm = Math.max(dirtKm, tk); midKm = Math.max(midKm, (v.dirt || 0) - tk); } v.danger?.forEach(x => notes.add(x)); if (v.toll) tolls.push(`הרכב של ${nm(c.d)}`);
       for (const s of c.seq) if (s.reach) {
         const w = await safeRoute([s.p.from, s.at]);
         if (w) { s.reach = w.legs[0] * k; s.geom = w.geom; w.danger?.forEach(x => notes.add(x)); }
@@ -414,7 +420,8 @@
       c.depart = new Date(t); c.drive = (+c.end - t) / 1000;
     }
     r.refined = ok === r.cars.length;
-    if (dirtKm >= 1) r.warn.push(`כ-${Math.round(dirtKm)} ק״מ מהדרך הם דרך עפר (חושב לפי ${DIRT_KMH} קמ״ש). בדקו שהרכבים מתאימים.`);
+    if (dirtKm >= 1) r.warn.push(`הכביש נגמר כ-${Math.round(dirtKm)} ק״מ לפני היעד. הקטע האחרון הוא דרך עפר (חושב לפי ${DIRT_KMH} קמ״ש). בדקו שהרכבים מתאימים.`);
+    if (midKm >= 1) r.warn.push(`כ-${Math.round(midKm)} ק״מ באמצע הדרך הם דרך עפר, כי אין שם כביש סלול.`);
     if (notes.size) r.warn.push(`המסלול עדיין עובר ליד / בתוך: ${[...notes].join(", ")}. בדקו בוויז (שנמנע מאזורים מסוכנים) או בחרו נקודת מפגש אחרת.`);
     if (tolls.length) r.warn.push(plan.tolls ? `לא נמצאה דרך בלי אגרה עבור: ${tolls.join(", ")}.` : `עובר בכביש אגרה (כביש 6 / מנהרות הכרמל): ${tolls.join(", ")}. אפשר לסמן "בלי כבישי אגרה".`);
   }
@@ -612,6 +619,52 @@
           for (let i = k; i < arr.length; i++) { [arr[k], arr[i]] = [arr[i], arr[k]]; perm(arr, k + 1); [arr[k], arr[i]] = [arr[i], arr[k]]; }
         };
         perm([...c.stops], 0); c.stops = best;
+      }
+    }
+
+    // a pickup at home that costs the driver a long detour is replaced by a point on some car's way (a known meeting
+    // point or the driver's home); the rider gets there alone. "home: true" on a person keeps the pickup at home.
+    {
+      const fromI = p => idx.get("from:" + p.id);
+      const solo = c => D(fromI(c.d), c.iT) + (c.iT !== iDest ? D(c.iT, iDest) : 0);   // the whole way, also past a meeting point
+      const soloLeg = c => D(fromI(c.d), c.iT);
+      const capFor = c => Math.max(12 * 60, Math.min(45 * 60, solo(c) * 0.2));          // for one pickup
+      const capAll = c => Math.max(20 * 60, Math.min(60 * 60, solo(c) * 0.3));         // for all of a car's pickups together
+      const around = (c, arr, pos) => [pos === 0 ? fromI(c.d) : pickIdx(arr[pos - 1]), pos === arr.length ? c.iT : pickIdx(arr[pos])];
+      const places = [...cands.filter(m => !m.park).map(m => ({ im: idx.get("cand:" + m.name), to: "ל" + m.name, at: { name: m.name, lat: m.lat, lng: m.lng } })),
+        ...cars.map(c => ({ im: fromI(c.d), to: `אל ${c.d.name || "הנהג"} ב${c.d.from.name}`, at: { name: `${c.d.from.name}, אצל ${c.d.name || "הנהג"}`, lat: c.d.from.lat, lng: c.d.from.lng }, car: c }))];
+      for (let round = 0; round < 8; round++) {
+        let worst = null;
+        for (const c of cars) c.stops.forEach((p, j) => {
+          const over = routeCost(c) - soloLeg(c) > capAll(c);
+          if (p.at || p._ati != null || p.home || p.ride) return;
+          const rest = c.stops.filter(x => x !== p), [a, b] = around(c, rest, j);
+          const det = D(a, fromI(p)) + D(fromI(p), b) - D(a, b);
+          if ((det > capFor(c) || over && det > 10 * 60) && (!worst || det > worst.det)) worst = { c, p, det };
+        });
+        if (!worst) break;
+        const { c, p, det } = worst; let best = null;
+        for (const B of cars) {
+          const arr = B === c ? c.stops.filter(x => x !== p) : B.stops;
+          if (arr.length >= B.seats) continue;
+          for (let pos = 0; pos <= arr.length; pos++) {
+            const [a, b] = around(B, arr, pos);
+            for (const pl of places) {
+              if (pl.car && pl.car !== B) continue;
+              const extra = pl.car ? 0 : D(a, pl.im) + D(pl.im, b) - D(a, b), reach = D(fromI(p), pl.im);
+              if (pl.car && pos !== 0) continue;
+              if (extra > 10 * 60) continue;
+              const score = extra + reach * 0.35;
+              if (!best || score < best.score) best = { B, arr, pos, pl, extra, reach, score };
+            }
+          }
+        }
+        if (!best || det - best.extra < 8 * 60) { p.home = p.home || 0; warn.push(`${p.name || "?"} גר/ה רחוק מהדרך של כולם: האיסוף מהבית מוסיף ל${c.d.name || "נהג"} כ-${durTxt(det)}.`); p._far = true; c.stops[c.stops.indexOf(p)] = { ...p, _ati: fromI(p) }; continue; }
+        const q = { ...p, at: best.pl.at, _ati: best.pl.im, _auto: true };
+        c.stops = c.stops.filter(x => x !== p);
+        const arr2 = best.B === c ? c.stops : best.B.stops; arr2.splice(best.pos, 0, q);
+        tips.unshift({ txt: `אף רכב לא עובר ליד ${p.name || "?"} (${p.from.name}): איסוף מהבית היה מוסיף לנהג כ-${durTxt(det)}. לכן ${p.name || "?"} מגיע/ה בעצמו/ה ${best.pl.to}, בנסיעה או בתחבורה ציבורית.`,
+          note: true, apply: () => { const o = plan.people.find(x => x.id === p.id); if (o) o.home = true; }, label: "לאסוף מהבית" });
       }
     }
 
@@ -934,15 +987,21 @@
     }
     return bad;
   }
+  api.test = async p => { plan = p; noMerge.clear(); let r = await compute(); if (!r.error) await refine(r);
+    for (let n = 0; n < 4 && !r.error && await badMerges(r); n++) { r = await compute(); if (!r.error) await refine(r); }
+    return r; };
+  api.route = async pts => safeRoute(pts);
   async function run() {
     noMerge.clear();
     const box = $("tp-res"); if (!box) return;
     box.replaceChildren(h("div", { class: "empty" }, "מחשב מסלולים וזמנים…"));
+    const my = run.seq = (run.seq || 0) + 1; let res;
     try {
-      result = await compute(); if (!result.error) await refine(result);
-      for (let n = 0; n < 4 && !result.error && await badMerges(result); n++) { result = await compute(); if (!result.error) await refine(result); }
-    } catch (e) { result = { error: "החישוב נכשל. בדקו חיבור לרשת ונסו שוב." }; }
-    renderResultBody();
+      res = await compute(); if (!res.error) await refine(res);
+      for (let n = 0; n < 4 && my === run.seq && !res.error && await badMerges(res); n++) { res = await compute(); if (!res.error) await refine(res); }
+    } catch (e) { res = { error: "החישוב נכשל. בדקו חיבור לרשת ונסו שוב." }; }
+    if (my !== run.seq) return;
+    result = res; renderResultBody();
   }
 
   function renderResult() {
@@ -970,7 +1029,7 @@
         h("div", { class: "big" }, hhmm(pp.time)),
         h("div", { class: "sub" }, pp.role === "driver"
           ? `מ${pp.where.name}${pp.c.seq.length ? ` · אוספים: ${pp.c.seq.map(s => nm(s.p)).join(", ")}` : ""} · ${plan.meet && !pp.c.direct ? "מפגש ב" + plan.meet.name + " " + hhmm(r.tTarget) : "הגעה " + plan.time}`
-          : self ? `נוסעים לבד ל${pp.pick.at.name} וחונים שם · ${nm(pp.c.d)} אוסף/ת אותך ב-${hhmm(pp.pick.time)}`
+          : self ? `${pp.pick.p?._auto ? "מגיעים בעצמכם ל" + pp.pick.at.name : "נוסעים לבד ל" + pp.pick.at.name + " וחונים שם"} · ${nm(pp.c.d)} אוסף/ת אותך ב-${hhmm(pp.pick.time)}`
           : `ב${pp.where.name} · ${nm(pp.c.d)} אוסף/ת אותך`),
         h("div", { class: "acts" },
           h("a", { class: "waze", href: HF.wazeUrl(ll(target)), target: "_blank", rel: "noopener" }, "Waze ל" + (target.name.length > 18 ? "נקודה הבאה" : target.name)),
@@ -978,6 +1037,9 @@
           h("a", { href: gcal(r, me), target: "_blank", rel: "noopener" }, "Google Calendar"))));
     }
     for (const w of r.warn) box.append(h("div", { class: "warn" }, w));
+    const tipEl = t => h("div", { class: "tip" }, h("span", {}, t.txt),
+      h("button", { class: "lnk", type: "button", onclick: () => { if (t.apply) t.apply(); else t.p.at = { name: t.m.name, lat: t.m.lat, lng: t.m.lng }; savePlan(); run(); } }, t.label || "להחיל"));
+    for (const t of r.tips.filter(t => t.note)) box.append(tipEl(t));
     // cars
     for (const c of r.cars) {
       box.append(h("div", { class: "car", style: `--c:${c.color}` },
@@ -996,9 +1058,12 @@
         ...o.parked.map(c => h("div", { class: "stop" }, h("b", {}), h("span", { class: "w" }, `הרכב של ${nm(c.d)} נשאר בחניה`), h("button", { class: "lnk", type: "button", onclick: () => { r.cars.filter(k => !k.direct).forEach(k => k.d.cont = o.cars.some(x => x.car === k) || k === c); savePlan(); run(); } }, "ממשיך"))),
         h("div", { class: "stop" }, h("b", {}, plan.time), h("span", {}, `הגעה ל${plan.dest.name}`), h("a", { href: HF.wazeUrl(ll(plan.dest)), target: "_blank", rel: "noopener" }, "Waze"))));
     }
-    if (r.tips.length) box.append(h("h4", {}, "הצעות לשיפור"));
-    for (const t of r.tips) box.append(h("div", { class: "tip" }, h("span", {}, t.txt),
-      h("button", { class: "lnk", type: "button", onclick: () => { if (t.apply) t.apply(); else t.p.at = { name: t.m.name, lat: t.m.lat, lng: t.m.lng }; savePlan(); run(); } }, t.label || "להחיל")));
+    {
+      const sug = r.tips.filter(t => !t.note);
+      if (sug.length) box.append(h("h4", {}, "אפשר גם אחרת"));
+      sug.slice(0, 2).forEach(t => box.append(tipEl(t)));
+      if (sug.length > 2) { const more = h("button", { class: "ghost", type: "button", onclick: () => { more.replaceWith(...sug.slice(2).map(tipEl)); } }, `עוד ${sug.length - 2} אפשרויות`); box.append(more); }
+    }
     // share & save
     const share = h("div", { class: "share" },
       h("button", { class: "wa", type: "button", onclick: async () => { savePlan(); const url = await linkFor(); open1(`https://wa.me/?text=${encodeURIComponent(summaryText(r, url))}`); } }, "שליחה בוואטסאפ"),
