@@ -824,9 +824,9 @@
     map.addSource("trip", { type: "geojson", data: HF.emptyFC() });
     map.addLayer({ id: "trip-casing", type: "line", source: "trip", filter: ["==", ["geometry-type"], "LineString"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": 7, "line-opacity": 0.9 } });
     map.addLayer({ id: "trip-line", type: "line", source: "trip", filter: ["==", ["geometry-type"], "LineString"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "c"], "line-width": 4 } });
-    map.addLayer({ id: "trip-pt", type: "circle", source: "trip", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 7, "circle-color": ["get", "c"], "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
+    map.addLayer({ id: "trip-pt", type: "circle", source: "trip", filter: ["all", ["==", ["geometry-type"], "Point"], ["!=", ["get", "k"], "m"]], paint: { "circle-radius": 7, "circle-color": ["get", "c"], "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
     map.addLayer({ id: "trip-lbl", type: "symbol", source: "trip", filter: ["==", ["geometry-type"], "Point"],
-      layout: { "text-field": ["get", "t"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-anchor": "top", "text-offset": [0, 0.9] },
+      layout: { "text-field": ["get", "t"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-anchor": "top", "text-offset": ["case", ["==", ["get", "k"], "m"], ["literal", [0, 1.35]], ["literal", [0, 0.9]]] },
       paint: { "text-color": "#111827", "text-halo-color": "#fff", "text-halo-width": 2 } });
   }
   const mapReady = new Promise(ok => map.loaded() ? ok() : map.once("load", ok));
@@ -834,19 +834,30 @@
     await mapReady; if (r !== result) return;
     ensureLayers();
     const feats = [];
-    const pt = (p, c, t) => feats.push({ type: "Feature", properties: { c, t }, geometry: { type: "Point", coordinates: [p.lng, p.lat] } });
+    const pt = (p, c, t, k = "") => feats.push({ type: "Feature", properties: { c, t, k }, geometry: { type: "Point", coordinates: [p.lng, p.lat] } });
     const T = plan.meet || plan.dest;
+    clearMarkers();
+    const FLAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4"/><path d="M6 4h11l-2.2 4L17 12H6" fill="currentColor"/></svg>';
+    const MEET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16.5 13.6c2.6.2 4.5 2 4.5 4.9"/></svg>';
+    const pin = (p, cls, icon, kind, name) => {
+      const e = h("div", { class: "tm tm-pin " + cls }, h("div", { class: "l" }, h("small", {}, kind), name), h("div", { class: "b" }), h("div", { class: "t" }));
+      e.querySelector(".b").innerHTML = icon;
+      markers.push(new maplibregl.Marker({ element: e, anchor: "bottom" }).setLngLat([p.lng, p.lat]).addTo(map));
+    };
+    const stop = (p, color, n) => markers.push(new maplibregl.Marker({ element: h("div", { class: "tm tm-stop", style: `--c:${color}` }, String(n)), anchor: "center" }).setLngLat([p.lng, p.lat]).addTo(map));
     for (const c of r.cars) {
       pt(c.d.from, c.color, nm(c.d));
-      for (const s of c.seq) {
-        if (s.reach) { pt(s.p.from, pc(s.p), nm(s.p)); pt(s.at, c.color, s.at.name); }
-        else pt(s.at, pc(s.p), nm(s.p));
-      }
+      c.seq.forEach((s, i) => {
+        if (s.reach) pt(s.p.from, pc(s.p), nm(s.p));
+        stop(s.at, c.color, i + 1);
+        pt(s.at, c.color, s.reach ? `${nm(s.p)} · ${s.at.name}` : nm(s.p), "m");
+      });
     }
-    if (plan.meet) pt(plan.meet, "#111827", plan.meet.name);
-    pt(plan.dest, "#111827", plan.dest.name);
+    if (plan.meet) pin(plan.meet, "tm-meet", MEET, "מפגש", plan.meet.name);
+    pin(plan.dest, "tm-dest", FLAG, "יעד", plan.dest.name);
     map.getSource("trip").setData({ type: "FeatureCollection", features: feats });
     const b = new maplibregl.LngLatBounds(); feats.forEach(f => b.extend(f.geometry.coordinates));
+    b.extend([plan.dest.lng, plan.dest.lat]); if (plan.meet) b.extend([plan.meet.lng, plan.meet.lat]);
     map.fitBounds(b, { padding: innerWidth > 640 ? { top: 130, bottom: 60, left: 60, right: 430 } : HF.fitPad(), maxZoom: 12, duration: 700 });
     // each person's own way to the pickup point, in their colour (under the cars' lines)
     for (const c of r.cars) for (const s of c.seq) if (s.reach) {
@@ -860,7 +871,9 @@
       if (g) { feats.unshift({ type: "Feature", properties: { c: c.onward ? "#111827" : c.color }, geometry: g }); map.getSource("trip")?.setData({ type: "FeatureCollection", features: feats }); }
     }
   }
-  const clearMap = () => map.getSource("trip")?.setData(HF.emptyFC());
+  let markers = [];
+  function clearMarkers() { markers.forEach(m => m.remove()); markers = []; }
+  const clearMap = () => { clearMarkers(); map.getSource("trip")?.setData(HF.emptyFC()); };
 
   // ---------------- UI ----------------
   const panel = h("aside", { class: "tp glass", id: "tp", "aria-label": "נסיעה משותפת" });
@@ -896,6 +909,7 @@
   function render() {
     panel.replaceChildren(h("button", { class: "grab", type: "button", "aria-label": "הגדלה / הקטנה", onclick: () => { const i = ORDER.indexOf(panel.dataset.sheet || "full"); sheet(ORDER[(i + 1) % 3]); } }));
     sheet(view === "result" ? "half" : "full");
+    if (view !== "result") clearMap();
     if (view === "list") renderList(); else if (view === "result") renderResult(); else renderEdit();
     fixSvg();
   }
